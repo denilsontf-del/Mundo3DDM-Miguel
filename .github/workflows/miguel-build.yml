@@ -35,6 +35,12 @@ jobs:
           python -m unittest discover -s scripts/tests -v
           python scripts/build.py --list-boards --json > /tmp/miguel-boards.json
           python -c 'import json; v=json.load(open("/tmp/miguel-boards.json")); assert any(x["board"] == "mundo3ddm-miguel" and x["name"] == "mundo3ddm-miguel" for x in v)'
+      - name: Generate local test speech
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends espeak-ng ffmpeg
+          python scripts/generate_miguel_speech.py
       - name: Build Miguel in Brazilian Portuguese
         shell: bash
         run: |

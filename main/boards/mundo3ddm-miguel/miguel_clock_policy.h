@@ -21,6 +21,8 @@ public:
         pending_ = false;
         temporary_ = false;
     }
+    bool IsSleeping() const { return sleeping_; }
+    bool IsPermanent() const { return permanent_; }
     void SetSleeping(bool sleeping) {
         sleeping_ = sleeping;
         pending_ = false;

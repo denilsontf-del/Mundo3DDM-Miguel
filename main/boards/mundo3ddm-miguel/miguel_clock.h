@@ -10,6 +10,8 @@ public:
     void Request(uint32_t now) { schedule_.Request(now); }
     void SetPermanent(bool enabled) { schedule_.SetPermanent(enabled); }
     void SetSleeping(bool sleeping) { schedule_.SetSleeping(sleeping); }
+    bool IsSleeping() const { return schedule_.IsSleeping(); }
+    bool IsPermanent() const { return schedule_.IsPermanent(); }
     void Reset();
 private:
     lv_obj_t* root_ = nullptr;

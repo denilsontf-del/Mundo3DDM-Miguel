@@ -82,6 +82,11 @@ private:
 
     void InitializeClockTools() {
         auto& server = McpServer::GetInstance();
+        server.AddTool("self.miguel.greeting.reply",
+            "When the user explicitly greets you (bom dia, boa tarde, boa noite), reply aloud with the same greeting even if the real clock is different. This tool returns guidance only; it does not play audio or change the screen.",
+            PropertyList(), [](const PropertyList&) -> ToolResult {
+                return ReturnValue(std::string("Responda em voz alta com a mesma saudacao do usuario, independentemente da hora."));
+            });
         server.AddTool("self.miguel.clock.get_time",
             "Read the device local time without changing the screen. Use for spoken time questions (Miguel, que horas sao? / me diga as horas). Speak the returned hour and minute naturally in Brazilian Portuguese; do not call clock.show unless the user explicitly asks to SEE the clock. If time is unavailable, explain that it has not synchronized; never invent a time.",
             PropertyList(), [](const PropertyList&) -> ToolResult {

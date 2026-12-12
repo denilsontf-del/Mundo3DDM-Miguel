@@ -15,6 +15,7 @@ public:
     bool RequestClock();
     bool SetClockOnly(bool enabled);
     bool SetSleeping(bool sleeping);
+    bool CanAnnounceBirthday();
     bool ApplyMotion(miguel_motion::Event event);
     bool SetEmotion(const char* emotion) override;
     void SetChatMessage(const char* role, const char* content) override;

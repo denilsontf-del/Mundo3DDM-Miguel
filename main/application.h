@@ -12,6 +12,7 @@
 #include <memory>
 #include <functional>
 #include <cstdint>
+#include <atomic>
 #include <vector>
 
 #include "protocol.h"
@@ -119,6 +120,7 @@ public:
     void SetAecMode(AecMode mode);
     AecMode GetAecMode() const { return aec_mode_; }
     void PlaySound(const std::string_view& sound);
+    bool IsLocalGreetingPlaying() const { return local_greeting_.load(); }
     AudioService& GetAudioService() { return audio_service_; }
     
     /**
@@ -146,6 +148,9 @@ private:
     AudioService audio_service_;
     NotifyPlayer notify_player_;
     uint32_t notification_playback_id_ = 0;
+    std::atomic<bool> local_greeting_{false};
+    bool local_birthday_ = false;
+    bool miguel_new_call_ = false;
     std::unique_ptr<Ota> ota_;
 
     std::function<void(const std::string&)> mcp_broadcast_callback_;

@@ -5,6 +5,9 @@
 #include "settings.h"
 
 #include <nvs.h>
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+#include "boards/mundo3ddm-miguel/miguel_speech_policy.h"
+#endif
 
 namespace {
 using namespace wifi_config;
@@ -537,6 +540,48 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
          .translations = kSleepTranslations,
          .load = LoadSleep,
          .save = SaveSleep},
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+        {.id = "miguel_speech",
+         .title = "Miguel - voz e aniversario",
+         .help = "Saudacao apenas no primeiro chamado de cada periodo. Aniversario automatico uma vez por dia. Dia e mes zero desativam a data.",
+         .fields = {
+             {.id = "greeting", .type = FieldType::Boolean, .label = "Saudar no primeiro chamado"},
+             {.id = "birthday", .type = FieldType::Boolean, .label = "Parabens automaticos"},
+             {.id = "birth_day", .type = FieldType::Integer, .label = "Dia do aniversario", .min = 0, .max = 31},
+             {.id = "birth_month", .type = FieldType::Integer, .label = "Mes do aniversario", .min = 0, .max = 12},
+         },
+         .load = [] {
+             Settings s("miguel_clock",false);
+             return Values{{"greeting",s.GetBool("greeting",true)},{"birthday",s.GetBool("birthday",true)},
+                {"birth_day",s.GetInt("birth_day",0)},{"birth_month",s.GetInt("birth_month",0)}};
+         },
+         .save = [](const Values& submitted) -> SaveResult {
+             Settings s("miguel_clock",false);
+             int day=s.GetInt("birth_day",0),month=s.GetInt("birth_month",0);
+             if(auto it=submitted.find("birth_day");it!=submitted.end()) {
+                 auto v=std::get_if<int32_t>(&it->second); if(!v) return {"birth_day","Dia invalido.","invalid"}; day=*v;
+             }
+             if(auto it=submitted.find("birth_month");it!=submitted.end()) {
+                 auto v=std::get_if<int32_t>(&it->second); if(!v) return {"birth_month","Mes invalido.","invalid"}; month=*v;
+             }
+             if(!miguel_speech::ValidBirthday(month,day)) return {"birth_day","Informe dia e mes validos, ou ambos zero.","invalid"};
+             nvs_handle_t nvs;
+             auto err=nvs_open("miguel_clock",NVS_READWRITE,&nvs);
+             if(err!=ESP_OK) return StorageError(err);
+             for(const auto& [key,value]:submitted) {
+                 if(err!=ESP_OK) break;
+                 if(key=="greeting" || key=="birthday") {
+                     auto b=std::get_if<bool>(&value);
+                     err=b?nvs_set_u8(nvs,key.c_str(),*b):ESP_ERR_INVALID_ARG;
+                 } else if(key=="birth_day" || key=="birth_month") {
+                     err=nvs_set_i32(nvs,key.c_str(),key=="birth_day"?day:month);
+                 }
+             }
+             if(err==ESP_OK) err=nvs_commit(nvs);
+             nvs_close(nvs);
+             return StorageError(err);
+         }},
+#endif
         {.id = "tavily",
          .title = "Tavily",
          .fields = {{.id = "api_key",

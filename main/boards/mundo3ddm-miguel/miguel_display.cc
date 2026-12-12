@@ -169,6 +169,12 @@ bool MiguelDisplay::ApplyMotion(miguel_motion::Event event) {
     return true;
 }
 
+bool MiguelDisplay::CanAnnounceBirthday() {
+    DisplayLockGuard lock(this);
+    return lock && face_ && !clock_.IsSleeping() && !clock_.IsPermanent() &&
+        system_message_.empty() && !Visible(notification_label_) && !Visible(preview_image_);
+}
+
 void MiguelDisplay::Tick(lv_timer_t* timer) {
     auto* self = static_cast<MiguelDisplay*>(lv_timer_get_user_data(timer));
     self->Render(); // LVGL timer runs in the LVGL task, under its own lock.
@@ -178,7 +184,8 @@ void MiguelDisplay::Render() {
     const auto state = Application::GetInstance().GetDeviceState();
     const bool idle = state == kDeviceStateIdle;
     const bool listen = state == kDeviceStateListening;
-    const bool speak = state == kDeviceStateSpeaking || state == kDeviceStateNotifying;
+    const bool speak = state == kDeviceStateSpeaking || state == kDeviceStateNotifying || Application::GetInstance().IsLocalGreetingPlaying();
+    const int visual_state = speak ? int(kDeviceStateSpeaking) : int(state);
     if (motion_active_ && (!idle || int32_t(lv_tick_get()-motion_until_) >= 0)) motion_active_ = false;
     const Mood visible_mood = motion_active_ ? motion_mood_ : mood_;
     // Keep the native screens for setup, activation, upgrades, notifications,
@@ -236,11 +243,11 @@ void MiguelDisplay::Render() {
         // Existing mouth patches match the neutral and happy portraits only.
         const int mouth_pose = speak && expression <= 1 ? pose : -1;
         portrait_.Render(expression, blinking_, mouth_pose);
-        if (last_state_ != int(state)) {
+        if (last_state_ != visual_state) {
             Show(voice_ring_, speak || listen);
             lv_obj_set_style_border_color(voice_ring_,
                 lv_color_hex(speak ? 0x22C55E : 0x38BDF8), 0);
-            last_state_ = int(state);
+            last_state_ = visual_state;
         }
         return;
     }
@@ -266,9 +273,9 @@ void MiguelDisplay::Render() {
         lv_obj_set_y(mouth_, 164 - mouth_height / 2);
         last_mouth_ = mouth_height;
     }
-    if (last_state_ != int(state)) {
+    if (last_state_ != visual_state) {
         lv_label_set_text(status_, speak ? "FALANDO" : listen ? "OUVINDO" : "MIGUEL");
         lv_obj_set_style_bg_color(dot_, lv_color_hex(speak ? 0x22C55E : listen ? 0x38BDF8 : 0x64748B), 0);
-        last_state_ = int(state);
+        last_state_ = visual_state;
     }
 }

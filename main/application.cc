@@ -11,6 +11,10 @@
 #include "system_info.h"
 #include "text_glyph_payload.h"
 #include "websocket_protocol.h"
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+#include "boards/mundo3ddm-miguel/miguel_speech.h"
+#include "boards/mundo3ddm-miguel/miguel_display.h"
+#endif
 
 #include <driver/gpio.h>
 #include <esp_log.h>
@@ -235,6 +239,10 @@ void Application::Run() {
         if (bits & MAIN_EVENT_PLAYBACK_DRAINED) {
             if (audio_service_.IsPlaybackIdle()) {
                 notify_player_.OnPlaybackDrained();
+                if (local_birthday_) {
+                    local_birthday_ = false;
+                    if (GetDeviceState() == kDeviceStateNotifying) SetDeviceState(kDeviceStateIdle);
+                }
             }
             // Deferred listening start (auto mode): the playback queue has
             // drained, so it is now safe to enable voice processing.
@@ -299,6 +307,22 @@ void Application::Run() {
             clock_ticks_++;
             auto display = Board::GetInstance().GetDisplay();
             display->UpdateStatusBar();
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+            if (GetDeviceState() == kDeviceStateIdle && !notify_player_.IsBusy() &&
+                audio_service_.IsPlaybackIdle() &&
+                static_cast<MiguelDisplay*>(display)->CanAnnounceBirthday()) {
+                auto clip = miguel_speech::AutomaticBirthday();
+                if (!clip.empty() && SetDeviceState(kDeviceStateNotifying)) {
+                    local_birthday_ = true;
+                    audio_service_.EnableVoiceProcessing(false);
+                    audio_service_.PlaySound(clip);
+                    if (audio_service_.IsPlaybackIdle()) {
+                        local_birthday_ = false;
+                        SetDeviceState(kDeviceStateIdle);
+                    }
+                }
+            }
+#endif
 
             // Print debug info every 10 seconds
             if (clock_ticks_ % 10 == 0) {
@@ -842,6 +866,7 @@ void Application::HandleToggleChatEvent() {
     }
 
     if (state == kDeviceStateIdle) {
+        miguel_new_call_ = true;
         ListeningMode mode = GetDefaultListeningMode();
         if (!protocol_->IsAudioChannelOpened()) {
             SetDeviceState(kDeviceStateConnecting);
@@ -902,6 +927,7 @@ void Application::HandleStartListeningEvent() {
     }
 
     if (state == kDeviceStateIdle) {
+        miguel_new_call_ = true;
         if (!protocol_->IsAudioChannelOpened()) {
             SetDeviceState(kDeviceStateConnecting);
             // Schedule to let the state change be processed first (UI update)
@@ -971,6 +997,7 @@ void Application::HandleWakeWordDetectedEvent() {
 
 void Application::BeginWakeWordInvoke(const std::string& wake_word) {
     // Must run in the main task with the device in idle state
+    miguel_new_call_ = true;
     audio_service_.EncodeWakeWord();
 
     // Always pass through the connecting state, even if the audio channel is
@@ -1032,6 +1059,8 @@ void Application::ContinueWakeWordInvoke(const std::string& wake_word) {
 
 void Application::HandleStateChangedEvent() {
     DeviceState new_state = state_machine_.GetState();
+    if (new_state != kDeviceStateListening) local_greeting_.store(false);
+    if (new_state == kDeviceStateIdle) miguel_new_call_ = false;
     clock_ticks_ = 0;
     // Any state change invalidates a pending deferred listening start;
     // the Listening case below re-arms it when needed.
@@ -1066,6 +1095,26 @@ void Application::HandleStateChangedEvent() {
             display->SetStatus(Lang::Strings::LISTENING);
             display->SetEmotion("neutral");
 
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+            // A first explicit activation in each period: speak before enabling capture.
+            if (miguel_new_call_ && audio_service_.IsPlaybackIdle()) {
+                miguel_new_call_ = false;
+                auto clip = miguel_speech::FirstCall();
+                if (!clip.empty()) {
+                    local_greeting_.store(true);
+                    audio_service_.EnableVoiceProcessing(false);
+                    audio_service_.EnableWakeWordDetection(false);
+                    play_popup_on_listening_ = false;
+                    audio_service_.PlaySound(clip);
+                    if (!audio_service_.IsPlaybackIdle()) {
+                        pending_listening_start_ = true;
+                        break;
+                    }
+                    local_greeting_.store(false);
+                }
+            }
+#endif
+            miguel_new_call_ = false;
             // Make sure the audio processor is running
             if (play_popup_on_listening_ || !audio_service_.IsAudioProcessorRunning()) {
                 // For auto mode, wait for the playback queue to drain before enabling
@@ -1193,6 +1242,7 @@ void Application::StartListeningAudio() {
         return;
     }
 
+    local_greeting_.store(false);
     // Send the start listening command
     protocol_->SendStartListening(listening_mode_);
     audio_service_.EnableVoiceProcessing(true);
@@ -1263,6 +1313,7 @@ void Application::StartNotification(std::string audio_url, std::vector<NotifySub
 }
 
 void Application::StopNotification() {
+    local_birthday_ = false;
     notify_player_.Stop();
     audio_service_.ResetDecoder();
     auto& board = Board::GetInstance();
