@@ -148,6 +148,27 @@ bool MiguelDisplay::SetSleeping(bool sleeping) {
     return true;
 }
 
+bool MiguelDisplay::ApplyMotion(miguel_motion::Event event) {
+    DisplayLockGuard lock(this);
+    if (!lock || !face_) return false;
+    using miguel_motion::Event;
+    if (event == Event::Sleep || event == Event::Wake) {
+        clock_.SetSleeping(event == Event::Sleep);
+        motion_active_ = false;
+        return true;
+    }
+    if (Application::GetInstance().GetDeviceState() != kDeviceStateIdle) return true;
+    switch (event) {
+        case Event::Happy: motion_mood_ = Mood::Happy; break;
+        case Event::Confused: motion_mood_ = Mood::Confused; break;
+        case Event::Surprise: motion_mood_ = Mood::Surprise; break;
+        default: return true;
+    }
+    motion_active_ = true;
+    motion_until_ = lv_tick_get() + 3000;
+    return true;
+}
+
 void MiguelDisplay::Tick(lv_timer_t* timer) {
     auto* self = static_cast<MiguelDisplay*>(lv_timer_get_user_data(timer));
     self->Render(); // LVGL timer runs in the LVGL task, under its own lock.
@@ -158,6 +179,8 @@ void MiguelDisplay::Render() {
     const bool idle = state == kDeviceStateIdle;
     const bool listen = state == kDeviceStateListening;
     const bool speak = state == kDeviceStateSpeaking || state == kDeviceStateNotifying;
+    if (motion_active_ && (!idle || int32_t(lv_tick_get()-motion_until_) >= 0)) motion_active_ = false;
+    const Mood visible_mood = motion_active_ ? motion_mood_ : mood_;
     // Keep the native screens for setup, activation, upgrades, notifications,
     // system errors and image previews. No UI changes to any other board.
     const bool avatar_allowed = (idle || listen || speak) && !native_emotion_ &&
@@ -189,7 +212,7 @@ void MiguelDisplay::Render() {
     }
     if (portrait_.Active()) {
         unsigned expression = 0;
-        switch (mood_) {
+        switch (visible_mood) {
             case Mood::Happy: expression = 1; break;
             case Mood::Angry: expression = 2; break;
             case Mood::Surprise: expression = 3; break;
@@ -221,23 +244,23 @@ void MiguelDisplay::Render() {
         }
         return;
     }
-    const int mood = static_cast<int>(mood_);
+    const int mood = static_cast<int>(visible_mood);
     if (last_blink_ != int(blinking_) || last_mood_ != mood) {
-        const int height = blinking_ ? 5 : mood_ == Mood::Happy ? 33 : 47;
+        const int height = blinking_ ? 5 : visible_mood == Mood::Happy ? 33 : 47;
         for (int i = 0; i < 2; ++i) {
             lv_obj_set_height(eyes_[i], height);
             lv_obj_set_y(eyes_[i], 83 + (47 - height) / 2);
             Show(pupils_[i], !blinking_);
-            lv_obj_set_y(pupils_[i], mood_ == Mood::Happy ? 2 : 8);
-            lv_obj_set_height(brows_[i], mood_ == Mood::Angry ? 9 : 6);
-            lv_obj_set_y(brows_[i], mood_ == Mood::Surprise ? 59 : (mood_ == Mood::Confused && i == 0 ? 61 : 66));
+            lv_obj_set_y(pupils_[i], visible_mood == Mood::Happy ? 2 : 8);
+            lv_obj_set_height(brows_[i], visible_mood == Mood::Angry ? 9 : 6);
+            lv_obj_set_y(brows_[i], visible_mood == Mood::Surprise ? 59 : (visible_mood == Mood::Confused && i == 0 ? 61 : 66));
         }
         last_blink_ = int(blinking_);
         last_mood_ = mood;
     }
     // Generic fallback uses the same PCM envelope.
     const int mouth_height = speak && pose >= 0 ? 8 + pose * 5 :
-        mood_ == Mood::Surprise ? 24 : mood_ == Mood::Happy ? 14 : 6;
+        visible_mood == Mood::Surprise ? 24 : visible_mood == Mood::Happy ? 14 : 6;
     if (mouth_height != last_mouth_) {
         lv_obj_set_height(mouth_, mouth_height);
         lv_obj_set_y(mouth_, 164 - mouth_height / 2);

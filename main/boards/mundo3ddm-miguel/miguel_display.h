@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "miguel_portrait.h"
 #include "miguel_clock.h"
+#include "miguel_motion.h"
 
 // Original placeholder artwork; no personal portrait is stored in this public fork.
 class MiguelDisplay final : public SpiLcdDisplay {
@@ -14,6 +15,7 @@ public:
     bool RequestClock();
     bool SetClockOnly(bool enabled);
     bool SetSleeping(bool sleeping);
+    bool ApplyMotion(miguel_motion::Event event);
     bool SetEmotion(const char* emotion) override;
     void SetChatMessage(const char* role, const char* content) override;
     void ClearChatMessages() override;
@@ -36,6 +38,9 @@ private:
     bool looking_ = false;
     bool look_right_ = false;
     Mood mood_ = Mood::Neutral;
+    Mood motion_mood_ = Mood::Neutral;
+    uint32_t motion_until_ = 0;
+    bool motion_active_ = false;
     bool native_emotion_ = false;
     std::string system_message_;
     uint32_t next_blink_ = 0;

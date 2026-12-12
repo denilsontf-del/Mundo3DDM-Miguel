@@ -97,7 +97,7 @@ void MiguelClock::BuildStyle(miguel_clock::Style style) {
         ? uint32_t(number_color_) : fg;
     Color(root_, bg); Color(dial_, bg);
     lv_obj_set_style_border_width(dial_, classic ? 3 : 2, 0);
-    lv_obj_set_style_border_color(dial_, style == miguel_clock::Style::BlackWhite ? 0xEEEEEE : accent, 0);
+    lv_obj_set_style_border_color(dial_, lv_color_hex(style == miguel_clock::Style::BlackWhite ? 0xEEEEEE : accent), 0);
     for (int i = 0; i < 60; ++i) {
         Color(marks_[i], i % 5 == 0 ? (analog ? digits : accent) : (analog ? fg : 0x263540));
         Visible(marks_[i], analog || neon || (sport && i % 5 == 0));

@@ -1,6 +1,7 @@
 #include "wifi_board.h"
 #include "miguel_audio.h"
 #include "miguel_display.h"
+#include "miguel_imu.h"
 #include "application.h"
 #include "button.h"
 #include "mcp_server.h"
@@ -28,6 +29,7 @@ private:
     Button boot_button_;
     MiguelDisplay* display_ = nullptr;
     i2c_master_bus_handle_t imu_bus_ = nullptr;
+    MiguelImu imu_;
 
     void InitializeDisplay() {
         spi_bus_config_t bus = {};
@@ -75,13 +77,7 @@ private:
             ESP_LOGW(TAG, "IMU bus unavailable: %s", esp_err_to_name(err));
             return;
         }
-        for (uint16_t addr : {uint16_t(0x68), uint16_t(0x69)}) {
-            if (i2c_master_probe(imu_bus_, addr, 50) == ESP_OK) {
-                ESP_LOGI(TAG, "I2C device found at 0x%02x; verify MPU6050 identity before enabling gestures", unsigned(addr));
-                return;
-            }
-        }
-        ESP_LOGW(TAG, "No IMU response at 0x68/0x69");
+        imu_.Start(imu_bus_, display_);
     }
 
     void InitializeClockTools() {

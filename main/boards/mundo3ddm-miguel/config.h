@@ -21,3 +21,9 @@
 #define MIGUEL_BOOT_BUTTON GPIO_NUM_0
 #define MIGUEL_MIC_RATE 16000
 #define MIGUEL_SPK_RATE 24000
+
+// Provisional sensor mounting: +Y up, +X sideways, +Z toward face.
+// Signed axis indices +/-1(X), +/-2(Y), +/-3(Z); verify on assembled prototype.
+#define MIGUEL_IMU_UP_AXIS 2
+#define MIGUEL_IMU_SIDE_AXIS 1
+#define MIGUEL_IMU_FACE_AXIS 3
