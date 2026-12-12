@@ -1,0 +1,108 @@
+#include "wifi_board.h"
+#include "codecs/no_audio_codec.h"
+#include "display/lcd_display.h"
+#include "application.h"
+#include "button.h"
+#include "config.h"
+
+#include <driver/i2c_master.h>
+#include <driver/spi_common.h>
+#include <esp_err.h>
+#include <esp_log.h>
+#include <esp_lcd_panel_io.h>
+#include <esp_lcd_panel_ops.h>
+#include <esp_lcd_gc9a01.h>
+#include <initializer_list>
+#include <cstdint>
+
+namespace {
+constexpr char TAG[] = "MiguelBoard";
+}
+
+class MiguelBoard : public WifiBoard {
+private:
+    Button boot_button_;
+    LcdDisplay* display_ = nullptr;
+    i2c_master_bus_handle_t imu_bus_ = nullptr;
+
+    void InitializeDisplay() {
+        spi_bus_config_t bus = {};
+        bus.mosi_io_num = MIGUEL_LCD_MOSI;
+        bus.miso_io_num = GPIO_NUM_NC;
+        bus.sclk_io_num = MIGUEL_LCD_SCLK;
+        bus.quadwp_io_num = GPIO_NUM_NC;
+        bus.quadhd_io_num = GPIO_NUM_NC;
+        bus.max_transfer_sz = MIGUEL_LCD_WIDTH * MIGUEL_LCD_HEIGHT * sizeof(uint16_t);
+        ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_CH_AUTO));
+        esp_lcd_panel_io_spi_config_t io = {};
+        io.cs_gpio_num = MIGUEL_LCD_CS;
+        io.dc_gpio_num = MIGUEL_LCD_DC;
+        io.spi_mode = 0;
+        io.pclk_hz = 20 * 1000 * 1000;
+        io.trans_queue_depth = 10;
+        io.lcd_cmd_bits = 8;
+        io.lcd_param_bits = 8;
+        esp_lcd_panel_io_handle_t panel_io = nullptr;
+        ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(SPI3_HOST, &io, &panel_io));
+        esp_lcd_panel_dev_config_t cfg = {};
+        cfg.reset_gpio_num = MIGUEL_LCD_RST;
+        cfg.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_BGR;
+        cfg.bits_per_pixel = 16;
+        esp_lcd_panel_handle_t panel = nullptr;
+        ESP_ERROR_CHECK(esp_lcd_new_panel_gc9a01(panel_io, &cfg, &panel));
+        ESP_ERROR_CHECK(esp_lcd_panel_reset(panel));
+        ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
+        ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, true));
+        ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
+        display_ = new SpiLcdDisplay(panel_io, panel, MIGUEL_LCD_WIDTH,
+            MIGUEL_LCD_HEIGHT, 0, 0, true, false, false);
+    }
+
+    void ProbeImu() {
+        i2c_master_bus_config_t cfg = {};
+        cfg.i2c_port = I2C_NUM_0;
+        cfg.sda_io_num = MIGUEL_IMU_SDA;
+        cfg.scl_io_num = MIGUEL_IMU_SCL;
+        cfg.clk_source = I2C_CLK_SRC_DEFAULT;
+        cfg.glitch_ignore_cnt = 7;
+        cfg.flags.enable_internal_pullup = true;
+        esp_err_t err = i2c_new_master_bus(&cfg, &imu_bus_);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "IMU bus unavailable: %s", esp_err_to_name(err));
+            return;
+        }
+        for (uint16_t addr : {uint16_t(0x68), uint16_t(0x69)}) {
+            if (i2c_master_probe(imu_bus_, addr, 50) == ESP_OK) {
+                ESP_LOGI(TAG, "I2C device found at 0x%02x; verify MPU6050 identity before enabling gestures", unsigned(addr));
+                return;
+            }
+        }
+        ESP_LOGW(TAG, "No IMU response at 0x68/0x69");
+    }
+
+public:
+    MiguelBoard() : boot_button_(MIGUEL_BOOT_BUTTON) {
+        InitializeDisplay();
+        ProbeImu();
+        boot_button_.OnClick([this]() {
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateStarting) {
+                EnterWifiConfigMode();
+                return;
+            }
+            app.ToggleChatState();
+        });
+    }
+
+    AudioCodec* GetAudioCodec() override {
+        // Candidate separate I2S RX/TX wiring; no full-duplex/AEC claim.
+        static NoAudioCodecSimplex codec(MIGUEL_MIC_RATE, MIGUEL_SPK_RATE,
+            MIGUEL_SPK_BCLK, MIGUEL_SPK_WS, MIGUEL_SPK_DOUT,
+            MIGUEL_MIC_SCK, MIGUEL_MIC_WS, MIGUEL_MIC_DIN);
+        return &codec;
+    }
+
+    Display* GetDisplay() override { return display_; }
+};
+
+DECLARE_BOARD(MiguelBoard);

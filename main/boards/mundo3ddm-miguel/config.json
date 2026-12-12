@@ -1,0 +1,10 @@
+{
+    "type": "mundo3ddm-miguel",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "mundo3ddm-miguel",
+            "sdkconfig_append": []
+        }
+    ]
+}
