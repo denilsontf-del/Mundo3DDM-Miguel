@@ -13,7 +13,8 @@ lv_obj_t* Shape(lv_obj_t* parent, int x, int y, int w, int h,
     lv_obj_set_style_bg_color(obj, lv_color_hex(rgb), 0);
     lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(obj, radius, 0);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
     return obj;
 }
 bool Visible(lv_obj_t* obj) {
