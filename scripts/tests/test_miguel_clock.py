@@ -22,20 +22,38 @@ int main() {
     assert(ValidStyle(3,Style::NeonBlue)==Style::BlackWhite);
     Schedule s;
     assert(!s.Update(0,true,true));
-    assert(!s.Update(299999,true,true));
-    assert(!s.Update(300000,false,true));
-    assert(!s.Update(300001,true,false));
-    assert(s.Update(300002,true,true));
-    assert(s.Update(310001,true,true));
-    assert(!s.Update(310002,true,true));
-    assert(s.Update(600002,true,true));
-    assert(!s.Update(600003,false,true));
-    assert(!s.Update(600004,true,true));
+    assert(!s.Update(300000,true,true));
+    assert(!s.Update(900000,true,true));
+    s.Request(900001);
+    assert(!s.Update(900002,false,true)); // wait until conversation ends
+    assert(!s.Update(900003,true,false)); // never fake time
+    assert(s.Update(900010,true,true));
+    assert(s.Update(910009,true,true));
+    assert(!s.Update(910010,true,true));
+    assert(!s.Update(1800000,true,true));
+    s.SetSleeping(true);
+    assert(s.Update(1800001,true,true));
+    assert(!s.Update(1800002,false,true));
+    assert(s.Update(1800003,true,true));
+    s.SetSleeping(false);
+    assert(!s.Update(1800004,true,true));
+    s.SetPermanent(true);
+    assert(s.Update(1800005,true,true));
+    assert(!s.Update(1800006,true,false));
+    assert(!s.Update(1800007,false,true));
+    assert(s.Update(1800008,true,true));
+    s.SetSleeping(true);
+    s.SetSleeping(false);
+    assert(s.Update(1800009,true,true));
+    s.SetPermanent(false);
+    assert(!s.Update(1800010,true,true));
+    s.Request(1800011);
+    assert(!s.Update(1860011,true,true)); // stale pending request expires
     Schedule wrap;
     const uint32_t start=0xfffffff0u;
-    assert(!wrap.Update(start,true,true));
-    assert(wrap.Update(start+300000u,true,true));
-    assert(!wrap.Update(start+310000u,true,true));
+    wrap.Request(start);
+    assert(wrap.Update(start+10u,true,true));
+    assert(!wrap.Update(start+10010u,true,true));
 }
 '''
         with tempfile.TemporaryDirectory() as tmp:

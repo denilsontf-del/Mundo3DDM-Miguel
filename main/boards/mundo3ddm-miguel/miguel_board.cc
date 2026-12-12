@@ -3,6 +3,7 @@
 #include "miguel_display.h"
 #include "application.h"
 #include "button.h"
+#include "mcp_server.h"
 #include "config.h"
 
 #include <driver/i2c_master.h>
@@ -22,7 +23,7 @@ constexpr char TAG[] = "MiguelBoard";
 class MiguelBoard : public WifiBoard {
 private:
     Button boot_button_;
-    LcdDisplay* display_ = nullptr;
+    MiguelDisplay* display_ = nullptr;
     i2c_master_bus_handle_t imu_bus_ = nullptr;
 
     void InitializeDisplay() {
@@ -80,10 +81,32 @@ private:
         ESP_LOGW(TAG, "No IMU response at 0x68/0x69");
     }
 
+    void InitializeClockTools() {
+        auto& server = McpServer::GetInstance();
+        server.AddTool("self.miguel.clock.show",
+            "Show the current clock for ten seconds when idle. Call only if the user explicitly asks the time or to see the clock (que horas sao, mostre o relogio). Does not change permanent mode. Requires valid synchronized time; return means request accepted, not necessarily displayed yet.",
+            PropertyList(), [this](const PropertyList&) -> ToolResult {
+                return ReturnValue(display_ && display_->RequestClock());
+            });
+        server.AddTool("self.miguel.clock.set_only",
+            "Set permanent clock mode only on explicit user request (fique so no relogio / volte ao rosto). enabled=true keeps clock visible while idle; enabled=false restores avatar unless asleep. Conversation interrupts the clock temporarily. Mode resets after reboot.",
+            PropertyList(std::vector<Property>{Property("enabled", kPropertyTypeBoolean)}),
+            [this](const PropertyList& props) -> ToolResult {
+                return ReturnValue(display_ && display_->SetClockOnly(props["enabled"].value<bool>()));
+            });
+        server.AddTool("self.miguel.sleep.set",
+            "Set the avatar sleep state only if explicitly asked to sleep or wake (durma / acorde). Sleep shows the clock while idle; waking restores the avatar unless permanent clock mode is selected. Does not turn off the microphone or suspend the device.",
+            PropertyList(std::vector<Property>{Property("sleeping", kPropertyTypeBoolean)}),
+            [this](const PropertyList& props) -> ToolResult {
+                return ReturnValue(display_ && display_->SetSleeping(props["sleeping"].value<bool>()));
+            });
+    }
+
 public:
     MiguelBoard() : boot_button_(MIGUEL_BOOT_BUTTON) {
         InitializeDisplay();
         ProbeImu();
+        InitializeClockTools();
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateStarting) {

@@ -10,6 +10,10 @@ public:
     using SpiLcdDisplay::SpiLcdDisplay;
     ~MiguelDisplay() override;
     void SetupUI() override;
+    // Commands shared by MCP and future local motion/mobile input.
+    bool RequestClock();
+    bool SetClockOnly(bool enabled);
+    bool SetSleeping(bool sleeping);
     bool SetEmotion(const char* emotion) override;
     void SetChatMessage(const char* role, const char* content) override;
     void ClearChatMessages() override;

@@ -11,25 +11,47 @@ inline bool Night(int hour, int start, int end) {
 }
 class Schedule {
 public:
+    void Request(uint32_t now) {
+        pending_ = true;
+        requested_at_ = now;
+        temporary_ = false;
+    }
+    void SetPermanent(bool enabled) {
+        permanent_ = enabled;
+        pending_ = false;
+        temporary_ = false;
+    }
+    void SetSleeping(bool sleeping) {
+        sleeping_ = sleeping;
+        pending_ = false;
+        temporary_ = false;
+    }
     bool Update(uint32_t now, bool eligible, bool valid_time) {
-        if (!initialized_) {
-            initialized_ = true;
-            last_start_ = now;
-        }
+        // Never display the clock on a periodic timer.
+        if (pending_ && uint32_t(now - requested_at_) >= 60000) pending_ = false;
         if (!eligible || !valid_time) {
-            showing_ = false;
+            temporary_ = false;
             return false;
         }
-        if (showing_ && uint32_t(now - last_start_) >= 10000) showing_ = false;
-        if (!showing_ && uint32_t(now - last_start_) >= 300000) {
-            last_start_ = now;
-            showing_ = true;
+        if (sleeping_ || permanent_) {
+            pending_ = false;
+            temporary_ = false;
+            return true;
         }
-        return showing_;
+        if (pending_) {
+            pending_ = false;
+            temporary_ = true;
+            shown_at_ = now;
+        }
+        if (temporary_ && uint32_t(now - shown_at_) >= 10000) temporary_ = false;
+        return temporary_;
     }
 private:
-    bool initialized_ = false;
-    bool showing_ = false;
-    uint32_t last_start_ = 0;
+    bool permanent_ = false;
+    bool sleeping_ = false;
+    bool pending_ = false;
+    bool temporary_ = false;
+    uint32_t requested_at_ = 0;
+    uint32_t shown_at_ = 0;
 };
 }

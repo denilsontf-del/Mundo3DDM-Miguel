@@ -127,6 +127,27 @@ void MiguelDisplay::RemoveChatMessage(const char* role, const char* content) {
     }
 }
 
+bool MiguelDisplay::RequestClock() {
+    DisplayLockGuard lock(this);
+    if (!lock || !face_) return false;
+    clock_.Request(lv_tick_get());
+    return true;
+}
+
+bool MiguelDisplay::SetClockOnly(bool enabled) {
+    DisplayLockGuard lock(this);
+    if (!lock || !face_) return false;
+    clock_.SetPermanent(enabled);
+    return true;
+}
+
+bool MiguelDisplay::SetSleeping(bool sleeping) {
+    DisplayLockGuard lock(this);
+    if (!lock || !face_) return false;
+    clock_.SetSleeping(sleeping);
+    return true;
+}
+
 void MiguelDisplay::Tick(lv_timer_t* timer) {
     auto* self = static_cast<MiguelDisplay*>(lv_timer_get_user_data(timer));
     self->Render(); // LVGL timer runs in the LVGL task, under its own lock.
@@ -142,7 +163,7 @@ void MiguelDisplay::Render() {
     const bool avatar_allowed = (idle || listen || speak) && !native_emotion_ &&
         system_message_.empty() && !Visible(notification_label_) &&
         !Visible(low_battery_popup_) && !Visible(preview_image_);
-    const bool clock_show = clock_.Update(lv_tick_get(), avatar_allowed && idle && mood_ == Mood::Neutral);
+    const bool clock_show = clock_.Update(lv_tick_get(), avatar_allowed && idle);
     const bool show = avatar_allowed && !clock_show;
     if (show != shown_) {
         shown_ = show;
