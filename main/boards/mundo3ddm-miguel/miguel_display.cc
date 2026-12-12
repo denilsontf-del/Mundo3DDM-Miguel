@@ -33,6 +33,7 @@ MiguelDisplay::~MiguelDisplay() {
     DisplayLockGuard lock(this);
     if (lock) {
         if (timer_) lv_timer_delete(timer_);
+        portrait_.Reset();
         if (face_) lv_obj_delete(face_);
     }
 }
@@ -65,8 +66,18 @@ void MiguelDisplay::SetupUI() {
     lv_obj_set_style_text_font(status_, LV_FONT_DEFAULT, 0);
     lv_label_set_text(status_, "MIGUEL");
     lv_obj_align(status_, LV_ALIGN_BOTTOM_MID, 5, -13);
+    if (portrait_.Initialize(face_)) {
+        Show(dot_, false);
+        Show(status_, false);
+        voice_ring_ = Shape(face_, 2, 2, 236, 236, 0x000000, 118);
+        lv_obj_set_style_bg_opa(voice_ring_, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(voice_ring_, 3, 0);
+        lv_obj_set_style_border_opa(voice_ring_, LV_OPA_COVER, 0);
+        Show(voice_ring_, false);
+    }
     lv_obj_add_flag(face_, LV_OBJ_FLAG_HIDDEN);
-    next_blink_ = lv_tick_get() + 3500;
+    next_blink_ = lv_tick_get() + 2000 + esp_random() % 2001;
+    next_look_ = lv_tick_get() + 15000;
     timer_ = lv_timer_create(Tick, 40, this);
 }
 
@@ -138,9 +149,47 @@ void MiguelDisplay::Render() {
         blinking_ = true;
         blink_start_ = now;
     }
-    if (blinking_ && uint32_t(now - blink_start_) >= 160) {
+    if (blinking_ && uint32_t(now - blink_start_) >= 140) {
         blinking_ = false;
-        next_blink_ = now + 3000 + esp_random() % 3001;
+        next_blink_ = now + 2000 + esp_random() % 2001;
+    }
+    if (portrait_.Active()) {
+        unsigned expression = 0;
+        switch (mood_) {
+            case Mood::Happy: expression = 1; break;
+            case Mood::Angry: expression = 2; break;
+            case Mood::Surprise: expression = 3; break;
+            case Mood::Confused: expression = 4; break;
+            default: break;
+        }
+        // Stable idle expression, with brief side glances only.
+        if (!idle || expression != 0) {
+            looking_ = false;
+            next_look_ = now + 15000;
+        } else if (!looking_ && int32_t(now - next_look_) >= 0) {
+            looking_ = true;
+            look_start_ = now;
+            look_right_ = !look_right_;
+        }
+        if (looking_ && uint32_t(now - look_start_) >= 1200) {
+            looking_ = false;
+            next_look_ = now + 15000;
+        }
+        if (looking_) expression = look_right_ ? 8 : 7;
+        // Temporary mouth animation based on speaking state, not audio amplitude.
+        int mouth_pose = -1;
+        if (speak && expression <= 1) {
+            constexpr int poses[] = {0, 1, 2, 1, 3, 0, 2, 4};
+            mouth_pose = poses[(now / 120) % 8];
+        }
+        portrait_.Render(expression, blinking_, mouth_pose);
+        if (last_state_ != int(state)) {
+            Show(voice_ring_, speak || listen);
+            lv_obj_set_style_border_color(voice_ring_,
+                lv_color_hex(speak ? 0x22C55E : 0x38BDF8), 0);
+            last_state_ = int(state);
+        }
+        return;
     }
     const int mood = static_cast<int>(mood_);
     if (last_blink_ != int(blinking_) || last_mood_ != mood) {

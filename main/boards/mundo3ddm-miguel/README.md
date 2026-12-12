@@ -1,6 +1,6 @@
 # Mundo3DDM Miguel — board prototype
 
-Experimental ESP32-S3 N16R8 target. Based on existing Xiaozhi SPI LCD and simplex I2S board patterns (MIT license). **Initial board build succeeded (run 2); new visual revision not yet validated or hardware-tested. Do not flash or wire without verifying the exact development board and modules.**
+Experimental ESP32-S3 N16R8 target. Based on existing Xiaozhi SPI LCD and simplex I2S board patterns (MIT license). **Initial board build succeeded (run 2); generic visual build succeeded (run 4); private portrait revision not yet validated or hardware-tested. Do not flash or wire without verifying the exact development board and modules.**
 
 - GC9A01 240 × 240: SPI driver and experimental Miguel vector face, with native UI fallback for onboarding, alerts and previews. The final personal portrait is intentionally not in the public repository.
 - MPU6050: I2C address probe only (0x68/0x69); no identity check, sampling, calibration or gestures yet.
@@ -9,4 +9,24 @@ Experimental ESP32-S3 N16R8 target. Based on existing Xiaozhi SPI LCD and simple
 - GPIO map in config.h is provisional. Avoid reserved flash/PSRAM, USB and strapping pins; BOOT uses the board's existing GPIO0 button if present. Verify supply, common ground, logic levels, pin availability and speaker wiring before connection.
 - Build setup: ESP-IDF per repository README. Run idf.py set-target esp32s3, then idf.py menuconfig; select Mundo3DDM Miguel (ESP32-S3) and Portuguese (Brazil), verify 16 MB flash, octal PSRAM and 16 MB partition table, then idf.py build. Initial board build validated in GitHub Actions run 2. This visual revision requires a fresh build.
 - Do not distribute stock OTA firmware to this custom board. Confirm backend and OTA compatibility before connecting a prototype.
-- Visual prototype: stable expression, 3–6 second blink intervals, mapped conversation emotions, listening/speaking indicators and approximate mouth animation based on conversation state. Future: final portrait, clocks, gestures, local configuration, audio-driven lip sync, privacy controls and offline behavior.
+- Visual prototype: stable expression, 2–4 second blink intervals, mapped conversation emotions, listening/speaking indicators and approximate mouth animation based on conversation state. Future: validated personal portrait, clocks, gestures, local configuration, audio-driven lip sync, privacy controls and offline behavior.
+
+## Private portrait package
+
+The public build never contains the personal portrait. A separately supplied ZIP contains
+`main/boards/mundo3ddm-miguel/private/miguel_portrait_data.h` for local builds only.
+Extract it at the root of a local checkout of this branch. The private directory is
+ignored by Git; do not force-add it or upload personalized binaries to public CI/releases.
+
+The optional renderer reconstructs the base plus expression, eyelid and mouth patches
+into one 115,200-byte RGB565 PSRAM buffer. It keeps the generic face if the pack is absent
+or allocation fails. The pack uses the previously approved simulator frames, not newly
+generated faces. Speech-state mouth animation is temporary; audio-synchronized lip
+movement is not yet implemented. Sleep and wink assets are reserved for later gestures.
+
+Local build (ESP-IDF as documented above):
+`python scripts/build.py mundo3ddm-miguel --name mundo3ddm-miguel --language pt-BR --wake-word disabled`
+
+Run `git status --short` before committing and keep the pack, previews and compiled
+personalized firmware private. The local personalized build still needs size, compilation,
+RGB565 color and physical display validation. CI tests the public code, not the personal images.

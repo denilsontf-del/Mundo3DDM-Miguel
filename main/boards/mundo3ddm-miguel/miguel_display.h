@@ -1,6 +1,7 @@
 #pragma once
 #include "display/lcd_display.h"
 #include <cstdint>
+#include "miguel_portrait.h"
 
 // Original placeholder artwork; no personal portrait is stored in this public fork.
 class MiguelDisplay final : public SpiLcdDisplay {
@@ -22,6 +23,12 @@ private:
     lv_obj_t* status_ = nullptr;
     lv_obj_t* dot_ = nullptr;
     lv_timer_t* timer_ = nullptr;
+    MiguelPortrait portrait_;
+    lv_obj_t* voice_ring_ = nullptr;
+    uint32_t next_look_ = 0;
+    uint32_t look_start_ = 0;
+    bool looking_ = false;
+    bool look_right_ = false;
     Mood mood_ = Mood::Neutral;
     bool native_emotion_ = false;
     std::string system_message_;
