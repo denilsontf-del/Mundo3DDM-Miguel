@@ -1,4 +1,4 @@
-# Mundo3DDM Miguel — board prototype
+# Mundo3DDM Miguelito — board prototype
 
 Experimental ESP32-S3 N16R8 target. Based on existing Xiaozhi SPI LCD and simplex I2S board patterns (MIT license). **Initial board build succeeded (run 2); generic visual build succeeded (run 4); private portrait revision not yet validated or hardware-tested. Do not flash or wire without verifying the exact development board and modules.**
 
@@ -43,7 +43,11 @@ MPU6050 register reference: InvenSense MPU-6000/6050 Register Map, rev 4.2. Sens
 
 ## Spoken greetings and birthday prototype
 
-First explicit call/activation of each period triggers a spoken greeting before listening: 06–12 morning, 12–18 afternoon, 18–06 evening. No unattended greeting. Further explicit greetings within the conversation are handled by the voice backend, using the device's actual local time even when the user's greeting differs; backend behavior still needs verification. Initial build has wake word disabled; BOOT button starts conversation. Automatic birthday greeting occurs once on the configured date, when idle and awake, not in clock-only mode. No date by default. NVS saves last greeting period and birthday date across reboot. Local clips are generic synthetic eSpeak pt-BR for testing, not the final Xiaozhi voice; mouth uses playback PCM. CI generates clips with scripts/generate_miguel_speech.py. Initial phone configuration uses the existing Wi-Fi provisioning portal, with greeting/birthday switches and day/month; full separate client panel, custom names and exact final voice remain pending. Physical audio and wake word tests required.
+First explicit call/activation of each period triggers a spoken greeting before listening: 06–12 morning, 12–18 afternoon, 18–06 evening. No unattended greeting. Further explicit greetings within the conversation are handled by the voice backend, using the device's actual local time even when the user's greeting differs; backend behavior still needs verification. Initial build has wake word disabled; BOOT button starts conversation. Desired custom wake phrase: Oi, Miguelito; plain Miguel must not activate it. Recognition model still needs implementation and physical validation. Automatic birthday greeting occurs once on the configured date, when idle and awake, not in clock-only mode. No date by default. NVS saves last greeting period and birthday date across reboot. Local clips are generic synthetic eSpeak pt-BR for testing, not the final Xiaozhi voice; mouth uses playback PCM. CI generates clips with scripts/generate_miguel_speech.py. Initial phone configuration uses the existing Wi-Fi provisioning portal, with greeting/birthday switches and day/month; full separate client panel, custom names and exact final voice remain pending. Physical audio and wake word tests required.
+
+## Product identity
+
+The customer-facing avatar is named Miguelito. The existing repository name, branch, board target, MCP identifiers, source names and NVS keys remain unchanged for compatibility. The approved private face and clock designs are unchanged by this rename.
 
 ## Initial phone configuration
 

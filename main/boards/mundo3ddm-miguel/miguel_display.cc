@@ -67,7 +67,7 @@ void MiguelDisplay::SetupUI() {
     status_ = lv_label_create(face_);
     lv_obj_set_style_text_color(status_, lv_color_hex(0xE5E7EB), 0);
     lv_obj_set_style_text_font(status_, LV_FONT_DEFAULT, 0);
-    lv_label_set_text(status_, "MIGUEL");
+    lv_label_set_text(status_, "MIGUELITO");
     lv_obj_align(status_, LV_ALIGN_BOTTOM_MID, 5, -13);
     if (portrait_.Initialize(face_)) {
         Show(dot_, false);
@@ -274,7 +274,7 @@ void MiguelDisplay::Render() {
         last_mouth_ = mouth_height;
     }
     if (last_state_ != visual_state) {
-        lv_label_set_text(status_, speak ? "FALANDO" : listen ? "OUVINDO" : "MIGUEL");
+        lv_label_set_text(status_, speak ? "FALANDO" : listen ? "OUVINDO" : "MIGUELITO");
         lv_obj_set_style_bg_color(dot_, lv_color_hex(speak ? 0x22C55E : listen ? 0x38BDF8 : 0x64748B), 0);
         last_state_ = visual_state;
     }

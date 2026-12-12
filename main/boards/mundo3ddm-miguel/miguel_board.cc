@@ -95,7 +95,7 @@ private:
                 return ReturnValue(std::string(greeting));
             });
         server.AddTool("self.miguel.clock.get_time",
-            "Read the device local time without changing the screen. Use for spoken time questions (Miguel, que horas sao? / me diga as horas). Speak the returned hour and minute naturally in Brazilian Portuguese; do not call clock.show unless the user explicitly asks to SEE the clock. If time is unavailable, explain that it has not synchronized; never invent a time.",
+            "Read the device local time without changing the screen. Use for spoken time questions (Miguelito, que horas sao? / me diga as horas). Speak the returned hour and minute naturally in Brazilian Portuguese; do not call clock.show unless the user explicitly asks to SEE the clock. If time is unavailable, explain that it has not synchronized; never invent a time.",
             PropertyList(), [](const PropertyList&) -> ToolResult {
                 const std::time_t epoch = std::time(nullptr);
                 std::tm local{};

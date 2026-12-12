@@ -543,7 +543,7 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
          .save = SaveSleep},
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
         {.id = "miguel_clock",
-         .title = "Miguel - relogio",
+         .title = "Miguelito - relogio",
          .help = "Modelos: 0 Classic Red, 1 Neon Blue, 2 Sport Red, 3 Black & White. O relogio nao aparece automaticamente durante o dia.",
          .fields = {
              {.id = "day", .type = FieldType::Integer, .label = "Modelo diurno (0-3)", .min = 0, .max = 3},
@@ -604,7 +604,7 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
              return StorageError(err);
          }},
         {.id = "miguel_speech",
-         .title = "Miguel - voz e aniversario",
+         .title = "Miguelito - voz e aniversario",
          .help = "Saudacao apenas no primeiro chamado de cada periodo. Aniversario automatico uma vez por dia. Dia e mes zero desativam a data.",
          .fields = {
              {.id = "greeting", .type = FieldType::Boolean, .label = "Saudar no primeiro chamado"},
