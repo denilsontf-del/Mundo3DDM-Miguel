@@ -5,6 +5,7 @@
 #include "settings.h"
 
 #include <nvs.h>
+#include <cstdio>
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
 #include "boards/mundo3ddm-miguel/miguel_speech_policy.h"
 #endif
@@ -541,6 +542,67 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
          .load = LoadSleep,
          .save = SaveSleep},
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+        {.id = "miguel_clock",
+         .title = "Miguel - relogio",
+         .help = "Modelos: 0 Classic Red, 1 Neon Blue, 2 Sport Red, 3 Black & White. O relogio nao aparece automaticamente durante o dia.",
+         .fields = {
+             {.id = "day", .type = FieldType::Integer, .label = "Modelo diurno (0-3)", .min = 0, .max = 3},
+             {.id = "night", .type = FieldType::Integer, .label = "Modelo noturno (0-3)", .min = 0, .max = 3},
+             {.id = "night_start", .type = FieldType::Integer, .label = "Inicio do modo noturno (hora)", .min = 0, .max = 23},
+             {.id = "night_end", .type = FieldType::Integer, .label = "Fim do modo noturno (hora)", .min = 0, .max = 23},
+             {.id = "color", .label = "Cor dos numeros", .help = "Hex RGB, ex. #FFFFFF. Vazio = cor original do modelo.", .max_length = 7, .clearable = true},
+         },
+         .load = [] {
+             Settings s("miguel_clock",false);
+             int color=s.GetInt("number_color",-1);
+             char hex[8]={};
+             if(color>=0 && color<=0xFFFFFF) std::snprintf(hex,sizeof(hex),"#%06X",static_cast<unsigned>(color));
+             return Values{{"day",s.GetInt("day",0)},{"night",s.GetInt("night",3)},
+                {"night_start",s.GetInt("night_start",21)},{"night_end",s.GetInt("night_end",6)},
+                {"color",std::string(hex)}};
+         },
+         .save = [](const Values& submitted) -> SaveResult {
+             Settings s("miguel_clock",false);
+             int start=s.GetInt("night_start",21),end=s.GetInt("night_end",6);
+             int color=s.GetInt("number_color",-1);
+             for(const auto& [key,value]:submitted) {
+                 if(key=="day" || key=="night" || key=="night_start" || key=="night_end") {
+                     auto n=std::get_if<int32_t>(&value);
+                     int max=(key=="day" || key=="night")?3:23;
+                     if(!n || *n<0 || *n>max) return {key,"Valor invalido.","invalid"};
+                     if(key=="night_start") start=*n;
+                     if(key=="night_end") end=*n;
+                 } else if(key=="color") {
+                     auto v=std::get_if<std::string>(&value);
+                     if(!v) return {"color","Cor invalida.","invalid"};
+                     color=-1;
+                     if(!v->empty()) {
+                         size_t pos=(*v)[0]=='#'?1:0;
+                         if(v->size()!=pos+6) return {"color","Use seis digitos hexadecimais.","invalid"};
+                         color=0;
+                         for(;pos<v->size();++pos) {
+                             char c=(*v)[pos];
+                             int d=c>='0'&&c<='9'?c-'0':c>='A'&&c<='F'?c-'A'+10:c>='a'&&c<='f'?c-'a'+10:-1;
+                             if(d<0) return {"color","Cor hexadecimal invalida.","invalid"};
+                             color=color*16+d;
+                         }
+                     }
+                 }
+             }
+             if(start==end) return {"night_end","Inicio e fim devem ser diferentes.","invalid"};
+             nvs_handle_t nvs;
+             auto err=nvs_open("miguel_clock",NVS_READWRITE,&nvs);
+             if(err!=ESP_OK) return StorageError(err);
+             for(const auto& [key,value]:submitted) {
+                 if(err!=ESP_OK) break;
+                 if(key=="color") err=nvs_set_i32(nvs,"number_color",color);
+                 else if(key=="day" || key=="night" || key=="night_start" || key=="night_end")
+                     err=nvs_set_i32(nvs,key.c_str(),std::get<int32_t>(value));
+             }
+             if(err==ESP_OK) err=nvs_commit(nvs);
+             nvs_close(nvs);
+             return StorageError(err);
+         }},
         {.id = "miguel_speech",
          .title = "Miguel - voz e aniversario",
          .help = "Saudacao apenas no primeiro chamado de cada periodo. Aniversario automatico uma vez por dia. Dia e mes zero desativam a data.",

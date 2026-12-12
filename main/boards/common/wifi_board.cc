@@ -55,7 +55,11 @@ void WifiBoard::StartNetwork() {
 
     // Initialize WiFi manager
     WifiManagerConfig config;
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+    config.ssid_prefix = "Mundo3DDM";
+#else
     config.ssid_prefix = "Xiaozhi";
+#endif
     config.language = Lang::CODE;
     config.advanced_groups = MakeXiaozhiPortalSettings();
 

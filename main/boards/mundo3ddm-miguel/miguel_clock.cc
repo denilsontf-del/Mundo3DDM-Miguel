@@ -40,15 +40,7 @@ bool Analog(miguel_clock::Style style) {
 
 void MiguelClock::Initialize(lv_obj_t* parent) {
     if (root_) return;
-    Settings settings("miguel_clock", false);
-    day_ = miguel_clock::ValidStyle(settings.GetInt("day", 0), miguel_clock::Style::ClassicRed);
-    night_ = miguel_clock::ValidStyle(settings.GetInt("night", 3), miguel_clock::Style::BlackWhite);
-    const int start = settings.GetInt("night_start", 21);
-    const int end = settings.GetInt("night_end", 6);
-    if (start >= 0 && start < 24 && end >= 0 && end < 24 && start != end) {
-        night_start_ = start; night_end_ = end;
-    }
-    number_color_ = settings.GetInt("number_color", -1);
+    LoadSettings();
     root_ = Shape(parent, 0, 0, 240, 240, 0x000000, 0);
     dial_ = Shape(root_, 4, 4, 232, 232, 0xFFFFFF, 116);
     for (int i = 0; i < 60; ++i) {
@@ -83,6 +75,21 @@ void MiguelClock::Initialize(lv_obj_t* parent) {
     title_ = Label(root_, 53);
     date_ = Label(root_, 174);
     Visible(root_, false);
+}
+
+void MiguelClock::LoadSettings() {
+    const auto old_day=day_, old_night=night_;
+    const int old_start=night_start_, old_end=night_end_, old_color=number_color_;
+    Settings settings("miguel_clock", false);
+    day_ = miguel_clock::ValidStyle(settings.GetInt("day", 0), miguel_clock::Style::ClassicRed);
+    night_ = miguel_clock::ValidStyle(settings.GetInt("night", 3), miguel_clock::Style::BlackWhite);
+    const int start = settings.GetInt("night_start", 21);
+    const int end = settings.GetInt("night_end", 6);
+    if (start >= 0 && start < 24 && end >= 0 && end < 24 && start != end) {
+        night_start_ = start; night_end_ = end;
+    }
+    number_color_ = settings.GetInt("number_color", -1);
+    if(old_day!=day_ || old_night!=night_ || old_start!=night_start_ || old_end!=night_end_ || old_color!=number_color_) last_style_=-1;
 }
 
 void MiguelClock::BuildStyle(miguel_clock::Style style) {
@@ -163,7 +170,7 @@ bool MiguelClock::Update(uint32_t now, bool eligible) {
     const bool show = schedule_.Update(now, eligible, valid);
     if (show != visible_) {
         Visible(root_, show);
-        if (show) lv_obj_move_foreground(root_);
+        if (show) { LoadSettings(); lv_obj_move_foreground(root_); }
         visible_ = show;
     }
     if (show) Draw(local, miguel_clock::Night(local.tm_hour, night_start_, night_end_) ? night_ : day_);

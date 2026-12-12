@@ -128,10 +128,15 @@ private:
     }
 
 public:
-    MiguelBoard() : boot_button_(MIGUEL_BOOT_BUTTON) {
+    MiguelBoard() : boot_button_(MIGUEL_BOOT_BUTTON, false, 3000) {
         InitializeDisplay();
         ProbeImu();
         InitializeClockTools();
+        boot_button_.OnLongPress([this]() {
+            if (!IsInWifiConfigMode() && Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
+                EnterWifiConfigMode();
+            }
+        });
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateStarting) {

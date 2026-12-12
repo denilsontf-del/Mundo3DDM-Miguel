@@ -33,6 +33,7 @@ private:
     int last_style_ = -1;
     int last_second_ = -1;
     bool visible_ = false;
+    void LoadSettings();
     void BuildStyle(miguel_clock::Style style);
     void Draw(const std::tm& local, miguel_clock::Style style);
 };
