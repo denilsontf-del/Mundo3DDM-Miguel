@@ -1,0 +1,57 @@
+name: Miguel - firmware validation
+
+on:
+  push:
+    branches: [miguel-dev]
+    paths:
+      - 'main/**'
+      - 'scripts/**'
+      - 'sdkconfig.defaults*'
+      - 'partitions/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/miguel-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: miguel-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/miguel-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate board and build tools
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python -m unittest discover -s scripts/tests -v
+          python scripts/build.py --list-boards --json > /tmp/miguel-boards.json
+          python -c 'import json; v=json.load(open("/tmp/miguel-boards.json")); assert any(x["board"] == "mundo3ddm-miguel" and x["name"] == "mundo3ddm-miguel" for x in v)'
+      - name: Build Miguel in Brazilian Portuguese
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python scripts/build.py mundo3ddm-miguel --name mundo3ddm-miguel --language pt-BR --wake-word disabled
+          test -s build/merged-binary.bin
+          grep -q '^CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL=y$' sdkconfig
+          grep -q '^CONFIG_IDF_TARGET="esp32s3"$' sdkconfig
+          grep -q '^CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y$' sdkconfig
+          grep -q '^CONFIG_SPIRAM_MODE_OCT=y$' sdkconfig
+          grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
+      - name: Upload experimental firmware (not hardware validated)
+        uses: actions/upload-artifact@v7
+        with:
+          name: miguel-experimental-${{ github.sha }}
+          path: |
+            build/merged-binary.bin
+            sdkconfig
+          if-no-files-found: error
+          retention-days: 7
