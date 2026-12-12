@@ -1,6 +1,9 @@
 #include "audio_service.h"
 #include <esp_log.h>
 #include <cstring>
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+#include "boards/mundo3ddm-miguel/miguel_wake_policy.h"
+#endif
 
 #define RATE_CVT_CFG(_src_rate, _dest_rate, _channel)                                        \
     (esp_ae_rate_cvt_cfg_t) {                                                                \
@@ -684,6 +687,16 @@ void AudioService::EnableWakeWordDetection(bool enable) {
             xEventGroupClearBits(event_group_, AS_EVENT_WAKE_WORD_RUNNING);
             return;
         }
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+        // Fail closed if a stock or incompatible asset package supplies another phrase.
+        const auto words = audio_engine_->GetWakeWords();
+        if (words.size() != 1 || !miguel_wake::AcceptLabel(words.front())) {
+            ESP_LOGW(TAG, "Miguelito wake model not approved; use BOOT");
+            audio_engine_->EnableWakeWordDetection(false);
+            xEventGroupClearBits(event_group_, AS_EVENT_WAKE_WORD_RUNNING);
+            return;
+        }
+#endif
         {
             std::lock_guard<std::mutex> lock(input_resampler_mutex_);
             if (input_resampler_ != nullptr) {

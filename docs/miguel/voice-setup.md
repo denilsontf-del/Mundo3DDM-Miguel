@@ -27,3 +27,11 @@ O arquivo [miguel-role-pt-br.txt](miguel-role-pt-br.txt) é o texto inicial para
 | Internet indisponível | Não promete resposta da IA sem conexão. |
 
 Os quatro mostradores já aprovados devem ser preservados; a arte exata ainda precisa ser recuperada e comparada com a implementação gráfica. Nenhuma mudança visual é feita nesta etapa. Não publicar nomes de familiares, datas, retratos privados ou credenciais. A voz local eSpeak usada nas saudações de teste não é a voz de conversa definitiva. O texto acima precisa ser aplicado e testado no serviço de voz; uma compilação bem-sucedida não comprova o comportamento do modelo.
+
+## Ativação local — restrição e validação
+
+A frase aprovada é exatamente “Oi, Miguelito”. MultiNet (ESP-SR) suporta comandos em inglês e chinês, não um modelo nativo de português brasileiro. Um modelo fonético aproximado seria experimental; não tratar seu desempenho como garantido. Outra opção de pesquisa é microWakeWord com treinamento em português, que exigiria integração própria ao pipeline de áudio Xiaozhi/ESP-IDF, não apenas copiar um arquivo ESPHome. Referências: https://docs.espressif.com/projects/esp-sr/en/latest/esp32s3/speech_command_recognition/README.html e https://esphome.io/components/micro_wake_word/ .
+
+A proteção de software recusa iniciar a detecção se o modelo não publicar exatamente um rótulo “Oi, Miguelito” e rejeita outros rótulos nos eventos de detecção. Isso não certifica que o modelo reconhece corretamente a frase nem evita sozinho um falso positivo acústico. Não rebatizar um modelo padrão. O build atual continua com wake word desativado e BOOT disponível.
+
+Teste físico proposto, sem gravar conversas domésticas: 30 chamados corretos (pessoas/distâncias variadas), 30 chamados apenas “Miguel”, 30 frases semelhantes, 30 minutos de ruído e conversa cotidiana. Registrar apenas contagens de aceitos/rejeitados, não áudios privados. Meta inicial proposta: pelo menos 27/30 acertos no chamado correto e nenhum disparo nos chamados negativos; ajustar após testes e avaliar ruído/consumo. Testar também ativação por BOOT, interrupção, aniversário e retorno ao rosto. Nenhum desses testes acústicos foi realizado.

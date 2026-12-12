@@ -52,3 +52,7 @@ The customer-facing avatar is named Miguelito. The existing repository name, bra
 ## Initial phone configuration
 
 While idle, hold the BOOT button for 3 seconds (do not hold it during power-on/reset). This enters existing Wi-Fi provisioning mode, temporarily interrupting voice service. Join the Mundo3DDM-XXXX network and open the address shown by the device. Clock section: day and night styles 0–3, start/end hours, optional RGB hex color (blank restores model default). Voice section: greeting and birthday switches and day/month. Save settings, then reconnect to normal Wi-Fi via the portal. Clock preferences reload on next clock display; greeting preferences read from NVS when evaluated. No continuous configuration server. This uses the existing portal, not a polished dedicated mobile-only UI; portal access is not technically restricted to phones. Actual network behavior, access protection and appearance need testing before distribution. The clock still appears only on request, sleep or permanent clock mode. No display brightness control yet.
+
+## Wake phrase guard
+
+Customer phrase: Oi, Miguelito. The board-specific policy accepts only this exact display label and refuses to start wake detection if a model publishes any other or multiple labels. This is a metadata/event guard, not a Portuguese acoustic model. Current CI still uses --wake-word disabled. BOOT remains functional. See docs/miguel/voice-setup.md for research limitations and physical acceptance tests.

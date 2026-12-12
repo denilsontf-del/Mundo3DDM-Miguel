@@ -13,6 +13,7 @@
 #include "websocket_protocol.h"
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
 #include "boards/mundo3ddm-miguel/miguel_speech.h"
+#include "boards/mundo3ddm-miguel/miguel_wake_policy.h"
 #include "boards/mundo3ddm-miguel/miguel_display.h"
 #endif
 
@@ -965,6 +966,13 @@ void Application::HandleWakeWordDetectedEvent() {
 
     auto state = GetDeviceState();
     auto wake_word = audio_service_.GetLastWakeWord();
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+    if (!miguel_wake::AcceptLabel(wake_word)) {
+        ESP_LOGW(TAG, "Ignoring non-Miguelito wake label");
+        if (state == kDeviceStateIdle) audio_service_.EnableWakeWordDetection(true);
+        return;
+    }
+#endif
     ESP_LOGI(TAG, "Wake word detected: %s (state: %d)", wake_word.c_str(), (int)state);
 
     if (state == kDeviceStateIdle) {
