@@ -1,0 +1,38 @@
+#pragma once
+#include "display/lcd_display.h"
+#include <cstdint>
+
+// Original placeholder artwork; no personal portrait is stored in this public fork.
+class MiguelDisplay final : public SpiLcdDisplay {
+public:
+    using SpiLcdDisplay::SpiLcdDisplay;
+    ~MiguelDisplay() override;
+    void SetupUI() override;
+    bool SetEmotion(const char* emotion) override;
+    void SetChatMessage(const char* role, const char* content) override;
+    void ClearChatMessages() override;
+    void RemoveChatMessage(const char* role, const char* content) override;
+private:
+    enum class Mood { Neutral, Happy, Sad, Angry, Surprise, Confused };
+    lv_obj_t* face_ = nullptr;
+    lv_obj_t* eyes_[2] = {};
+    lv_obj_t* pupils_[2] = {};
+    lv_obj_t* brows_[2] = {};
+    lv_obj_t* mouth_ = nullptr;
+    lv_obj_t* status_ = nullptr;
+    lv_obj_t* dot_ = nullptr;
+    lv_timer_t* timer_ = nullptr;
+    Mood mood_ = Mood::Neutral;
+    bool native_emotion_ = false;
+    std::string system_message_;
+    uint32_t next_blink_ = 0;
+    uint32_t blink_start_ = 0;
+    bool blinking_ = false;
+    bool shown_ = false;
+    int last_state_ = -1;
+    int last_mood_ = -1;
+    int last_mouth_ = -1;
+    int last_blink_ = -1;
+    static void Tick(lv_timer_t* timer);
+    void Render();
+};

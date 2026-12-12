@@ -1,6 +1,6 @@
 #include "wifi_board.h"
 #include "codecs/no_audio_codec.h"
-#include "display/lcd_display.h"
+#include "miguel_display.h"
 #include "application.h"
 #include "button.h"
 #include "config.h"
@@ -54,7 +54,7 @@ private:
         ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
         ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, true));
         ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
-        display_ = new SpiLcdDisplay(panel_io, panel, MIGUEL_LCD_WIDTH,
+        display_ = new MiguelDisplay(panel_io, panel, MIGUEL_LCD_WIDTH,
             MIGUEL_LCD_HEIGHT, 0, 0, true, false, false);
     }
 

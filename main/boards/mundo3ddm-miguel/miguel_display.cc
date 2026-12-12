@@ -1,0 +1,171 @@
+#include "miguel_display.h"
+#include "application.h"
+#include <esp_random.h>
+#include <cstring>
+
+namespace {
+lv_obj_t* Shape(lv_obj_t* parent, int x, int y, int w, int h,
+                uint32_t rgb, int radius) {
+    auto* obj = lv_obj_create(parent);
+    lv_obj_remove_style_all(obj);
+    lv_obj_set_size(obj, w, h);
+    lv_obj_set_pos(obj, x, y);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(rgb), 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(obj, radius, 0);
+    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    return obj;
+}
+bool Visible(lv_obj_t* obj) {
+    return obj && !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+void Show(lv_obj_t* obj, bool show) {
+    if (show) lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+bool Is(const char* value, const char* expected) {
+    return value && std::strcmp(value, expected) == 0;
+}
+}
+
+MiguelDisplay::~MiguelDisplay() {
+    DisplayLockGuard lock(this);
+    if (lock) {
+        if (timer_) lv_timer_delete(timer_);
+        if (face_) lv_obj_delete(face_);
+    }
+}
+
+void MiguelDisplay::SetupUI() {
+    if (IsSetupUICalled()) return;
+    SpiLcdDisplay::SetupUI();
+    DisplayLockGuard lock(this);
+    if (!lock || !display_) return;
+    auto* screen = lv_display_get_screen_active(display_);
+    face_ = Shape(screen, 0, 0, 240, 240, 0x080C15, 0);
+    // A deliberately generic vector face with glasses, not the final portrait.
+    Shape(face_, 27, 28, 186, 178, 0xC58E65, 88);
+    Shape(face_, 37, 25, 166, 52, 0x241F21, 25);
+    Shape(face_, 36, 76, 81, 61, 0x171A20, 16);
+    Shape(face_, 123, 76, 81, 61, 0x171A20, 16);
+    Shape(face_, 113, 97, 14, 7, 0x171A20, 3);
+    for (int i = 0; i < 2; ++i) {
+        const int x = 43 + i * 87;
+        brows_[i] = Shape(face_, x + 8, 66, 57, 6, 0x352520, 3);
+        eyes_[i] = Shape(face_, x, 83, 67, 47, 0xFFF9EF, 13);
+        pupils_[i] = Shape(eyes_[i], 22, 8, 23, 30, 0x59351F, 12);
+        Shape(pupils_[i], 7, 4, 8, 8, 0xFFFFFF, 4);
+    }
+    Shape(face_, 113, 131, 14, 12, 0xA66B49, 6);
+    mouth_ = Shape(face_, 96, 158, 48, 6, 0x512C2C, 12);
+    dot_ = Shape(face_, 61, 215, 8, 8, 0x64748B, 4);
+    status_ = lv_label_create(face_);
+    lv_obj_set_style_text_color(status_, lv_color_hex(0xE5E7EB), 0);
+    lv_obj_set_style_text_font(status_, LV_FONT_DEFAULT, 0);
+    lv_label_set_text(status_, "MIGUEL");
+    lv_obj_align(status_, LV_ALIGN_BOTTOM_MID, 5, -13);
+    lv_obj_add_flag(face_, LV_OBJ_FLAG_HIDDEN);
+    next_blink_ = lv_tick_get() + 3500;
+    timer_ = lv_timer_create(Tick, 40, this);
+}
+
+bool MiguelDisplay::SetEmotion(const char* emotion) {
+    if (!emotion) return false;
+    const bool native = SpiLcdDisplay::SetEmotion(emotion);
+    DisplayLockGuard lock(this);
+    if (!lock || !face_) return native;
+    native_emotion_ = false;
+    if (Is(emotion, "neutral") || Is(emotion, "robot_2")) mood_ = Mood::Neutral;
+    else if (Is(emotion, "happy") || Is(emotion, "joyful") || Is(emotion, "laughing") || Is(emotion, "smile")) mood_ = Mood::Happy;
+    else if (Is(emotion, "sad") || Is(emotion, "crying")) mood_ = Mood::Sad;
+    else if (Is(emotion, "angry")) mood_ = Mood::Angry;
+    else if (Is(emotion, "surprised")) mood_ = Mood::Surprise;
+    else if (Is(emotion, "confused") || Is(emotion, "thinking")) mood_ = Mood::Confused;
+    else {
+        native_emotion_ = native; // preserve supported native emotions not yet mapped
+        mood_ = Mood::Neutral;
+        return native;
+    }
+    return native || (Application::GetInstance().GetDeviceState() == kDeviceStateIdle ||
+        Application::GetInstance().GetDeviceState() == kDeviceStateListening ||
+        Application::GetInstance().GetDeviceState() == kDeviceStateSpeaking);
+}
+
+void MiguelDisplay::SetChatMessage(const char* role, const char* content) {
+    SpiLcdDisplay::SetChatMessage(role, content);
+    if (Is(role, "system")) {
+        DisplayLockGuard lock(this);
+        if (lock) system_message_ = content ? content : "";
+    }
+}
+void MiguelDisplay::ClearChatMessages() {
+    SpiLcdDisplay::ClearChatMessages();
+    DisplayLockGuard lock(this);
+    if (lock) system_message_.clear();
+}
+void MiguelDisplay::RemoveChatMessage(const char* role, const char* content) {
+    SpiLcdDisplay::RemoveChatMessage(role, content);
+    if (Is(role, "system") && content) {
+        DisplayLockGuard lock(this);
+        if (lock && system_message_ == content) system_message_.clear();
+    }
+}
+
+void MiguelDisplay::Tick(lv_timer_t* timer) {
+    auto* self = static_cast<MiguelDisplay*>(lv_timer_get_user_data(timer));
+    self->Render(); // LVGL timer runs in the LVGL task, under its own lock.
+}
+
+void MiguelDisplay::Render() {
+    const auto state = Application::GetInstance().GetDeviceState();
+    const bool idle = state == kDeviceStateIdle;
+    const bool listen = state == kDeviceStateListening;
+    const bool speak = state == kDeviceStateSpeaking || state == kDeviceStateNotifying;
+    // Keep the native screens for setup, activation, upgrades, notifications,
+    // system errors and image previews. No UI changes to any other board.
+    const bool show = (idle || listen || speak) && !native_emotion_ &&
+        system_message_.empty() && !Visible(notification_label_) &&
+        !Visible(low_battery_popup_) && !Visible(preview_image_);
+    if (show != shown_) {
+        shown_ = show;
+        Show(face_, show);
+        if (show) lv_obj_move_foreground(face_);
+    }
+    if (!show) return;
+    const uint32_t now = lv_tick_get();
+    if (!blinking_ && int32_t(now - next_blink_) >= 0) {
+        blinking_ = true;
+        blink_start_ = now;
+    }
+    if (blinking_ && uint32_t(now - blink_start_) >= 160) {
+        blinking_ = false;
+        next_blink_ = now + 3000 + esp_random() % 3001;
+    }
+    const int mood = static_cast<int>(mood_);
+    if (last_blink_ != int(blinking_) || last_mood_ != mood) {
+        const int height = blinking_ ? 5 : mood_ == Mood::Happy ? 33 : 47;
+        for (int i = 0; i < 2; ++i) {
+            lv_obj_set_height(eyes_[i], height);
+            lv_obj_set_y(eyes_[i], 83 + (47 - height) / 2);
+            Show(pupils_[i], !blinking_);
+            lv_obj_set_y(pupils_[i], mood_ == Mood::Happy ? 2 : 8);
+            lv_obj_set_height(brows_[i], mood_ == Mood::Angry ? 9 : 6);
+            lv_obj_set_y(brows_[i], mood_ == Mood::Surprise ? 59 : (mood_ == Mood::Confused && i == 0 ? 61 : 66));
+        }
+        last_blink_ = int(blinking_);
+        last_mood_ = mood;
+    }
+    // Speech-state animation only. PCM amplitude/lip sync is a later milestone.
+    const int mouth_height = speak ? (6 + int((now / 120) % 4) * 6) :
+        mood_ == Mood::Surprise ? 24 : mood_ == Mood::Happy ? 14 : 6;
+    if (mouth_height != last_mouth_) {
+        lv_obj_set_height(mouth_, mouth_height);
+        lv_obj_set_y(mouth_, 164 - mouth_height / 2);
+        last_mouth_ = mouth_height;
+    }
+    if (last_state_ != int(state)) {
+        lv_label_set_text(status_, speak ? "FALANDO" : listen ? "OUVINDO" : "MIGUEL");
+        lv_obj_set_style_bg_color(dot_, lv_color_hex(speak ? 0x22C55E : listen ? 0x38BDF8 : 0x64748B), 0);
+        last_state_ = int(state);
+    }
+}
