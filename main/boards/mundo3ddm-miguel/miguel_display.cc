@@ -35,6 +35,7 @@ MiguelDisplay::~MiguelDisplay() {
     DisplayLockGuard lock(this);
     if (lock) {
         if (timer_) lv_timer_delete(timer_);
+        clock_.Reset();
         portrait_.Reset();
         if (face_) lv_obj_delete(face_);
     }
@@ -80,6 +81,7 @@ void MiguelDisplay::SetupUI() {
     lv_obj_add_flag(face_, LV_OBJ_FLAG_HIDDEN);
     next_blink_ = lv_tick_get() + 2000 + esp_random() % 2001;
     next_look_ = lv_tick_get() + 15000;
+    clock_.Initialize(screen);
     timer_ = lv_timer_create(Tick, 40, this);
 }
 
@@ -137,9 +139,11 @@ void MiguelDisplay::Render() {
     const bool speak = state == kDeviceStateSpeaking || state == kDeviceStateNotifying;
     // Keep the native screens for setup, activation, upgrades, notifications,
     // system errors and image previews. No UI changes to any other board.
-    const bool show = (idle || listen || speak) && !native_emotion_ &&
+    const bool avatar_allowed = (idle || listen || speak) && !native_emotion_ &&
         system_message_.empty() && !Visible(notification_label_) &&
         !Visible(low_battery_popup_) && !Visible(preview_image_);
+    const bool clock_show = clock_.Update(lv_tick_get(), avatar_allowed && idle && mood_ == Mood::Neutral);
+    const bool show = avatar_allowed && !clock_show;
     if (show != shown_) {
         shown_ = show;
         Show(face_, show);

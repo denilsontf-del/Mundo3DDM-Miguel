@@ -32,3 +32,7 @@ Local build (ESP-IDF as documented above):
 Run `git status --short` before committing and keep the pack, previews and compiled
 personalized firmware private. The local personalized build still needs size, compilation,
 RGB565 color and physical display validation. CI tests the public code, not the personal images.
+
+## Clock prototype
+
+Four original programmatic designs (240x240): Classic Red (white/red analog), Neon Blue (blue digital with seconds ring), Sport Red (red/white digital), Black & White (black/white analog with red seconds). No battery indicator or brand text. Displays date and weekday. Initial defaults chosen for this revision: Classic Red by day, Black & White by night, 21:00–06:00. NVS namespace miguel_clock stores day/night style indices 0–3, night_start/night_end hours and number_color RGB (or -1 for default); mobile settings UI not yet implemented. Five-minute interval, 10-second display, deferred when clock invalid or busy; a conversation/alert immediately interrupts the clock. Uses existing Xiaozhi server-supplied local time convention; correct timezone needs device validation. No permanent clock toggle, double-tap gesture, greeting, birthday or backlight dimming in this revision. Public CI validates the software, not the physical display or private portrait.
