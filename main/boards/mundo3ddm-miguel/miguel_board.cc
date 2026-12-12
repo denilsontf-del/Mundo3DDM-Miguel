@@ -15,6 +15,9 @@
 #include <esp_lcd_gc9a01.h>
 #include <initializer_list>
 #include <cstdint>
+#include <ctime>
+#include <cstdio>
+#include <string>
 
 namespace {
 constexpr char TAG[] = "MiguelBoard";
@@ -83,8 +86,22 @@ private:
 
     void InitializeClockTools() {
         auto& server = McpServer::GetInstance();
+        server.AddTool("self.miguel.clock.get_time",
+            "Read the device local time without changing the screen. Use for spoken time questions (Miguel, que horas sao? / me diga as horas). Speak the returned hour and minute naturally in Brazilian Portuguese; do not call clock.show unless the user explicitly asks to SEE the clock. If time is unavailable, explain that it has not synchronized; never invent a time.",
+            PropertyList(), [](const PropertyList&) -> ToolResult {
+                const std::time_t epoch = std::time(nullptr);
+                std::tm local{};
+                // Same local time convention as the Miguel clock renderer.
+                if (!localtime_r(&epoch, &local) || local.tm_year < 125) {
+                    return ReturnValue(std::string("Hora indisponivel: relogio ainda nao sincronizado."));
+                }
+                char result[48];
+                std::snprintf(result, sizeof(result), "Hora local: %02d:%02d (formato 24 horas).",
+                    local.tm_hour, local.tm_min);
+                return ReturnValue(std::string(result));
+            });
         server.AddTool("self.miguel.clock.show",
-            "Show the current clock for ten seconds when idle. Call only if the user explicitly asks the time or to see the clock (que horas sao, mostre o relogio). Does not change permanent mode. Requires valid synchronized time; return means request accepted, not necessarily displayed yet.",
+            "Show the current clock for ten seconds when idle. Only for an explicit request to SEE it (mostre o relogio / mostre as horas na tela). For a simple time question, use clock.get_time and answer aloud instead, without changing the screen. Does not change permanent mode. Requires valid synchronized time; return means request accepted, not necessarily displayed yet.",
             PropertyList(), [this](const PropertyList&) -> ToolResult {
                 return ReturnValue(display_ && display_->RequestClock());
             });
