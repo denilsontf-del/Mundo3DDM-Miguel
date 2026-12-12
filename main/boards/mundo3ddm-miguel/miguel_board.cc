@@ -3,7 +3,6 @@
 #include "miguel_display.h"
 #include "miguel_imu.h"
 #include "application.h"
-#include "button.h"
 #include "mcp_server.h"
 #include "config.h"
 
@@ -26,7 +25,6 @@ constexpr char TAG[] = "MiguelBoard";
 
 class MiguelBoard : public WifiBoard {
 private:
-    Button boot_button_;
     MiguelDisplay* display_ = nullptr;
     i2c_master_bus_handle_t imu_bus_ = nullptr;
     MiguelImu imu_;
@@ -128,23 +126,12 @@ private:
     }
 
 public:
-    MiguelBoard() : boot_button_(MIGUEL_BOOT_BUTTON, false, 3000) {
+    MiguelBoard() {
         InitializeDisplay();
         ProbeImu();
         InitializeClockTools();
-        boot_button_.OnLongPress([this]() {
-            if (!IsInWifiConfigMode() && Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
-                EnterWifiConfigMode();
-            }
-        });
-        boot_button_.OnClick([this]() {
-            auto& app = Application::GetInstance();
-            if (app.GetDeviceState() == kDeviceStateStarting) {
-                EnterWifiConfigMode();
-                return;
-            }
-            app.ToggleChatState();
-        });
+        // Product operation is voice-only. The physical BOOT pin remains a hardware
+        // flashing/recovery function, not an application input.
     }
 
     AudioCodec* GetAudioCodec() override {
