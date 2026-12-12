@@ -83,9 +83,16 @@ private:
     void InitializeClockTools() {
         auto& server = McpServer::GetInstance();
         server.AddTool("self.miguel.greeting.reply",
-            "When the user explicitly greets you (bom dia, boa tarde, boa noite), reply aloud with the same greeting even if the real clock is different. This tool returns guidance only; it does not play audio or change the screen.",
+            "When the user greets you (bom dia, boa tarde, boa noite), use this tool and speak the returned greeting in Brazilian Portuguese according to the actual local time, even if the user's greeting differs. Do not show the clock. If the time is not synchronized, use a neutral greeting.",
             PropertyList(), [](const PropertyList&) -> ToolResult {
-                return ReturnValue(std::string("Responda em voz alta com a mesma saudacao do usuario, independentemente da hora."));
+                const std::time_t epoch = std::time(nullptr);
+                std::tm local{};
+                if (!localtime_r(&epoch, &local) || local.tm_year < 125) {
+                    return ReturnValue(std::string("Ola!"));
+                }
+                const char* greeting = local.tm_hour >= 6 && local.tm_hour < 12 ? "Bom dia!" :
+                    local.tm_hour >= 12 && local.tm_hour < 18 ? "Boa tarde!" : "Boa noite!";
+                return ReturnValue(std::string(greeting));
             });
         server.AddTool("self.miguel.clock.get_time",
             "Read the device local time without changing the screen. Use for spoken time questions (Miguel, que horas sao? / me diga as horas). Speak the returned hour and minute naturally in Brazilian Portuguese; do not call clock.show unless the user explicitly asks to SEE the clock. If time is unavailable, explain that it has not synchronized; never invent a time.",
