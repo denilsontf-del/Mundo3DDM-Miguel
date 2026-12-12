@@ -39,6 +39,7 @@ private:
     int last_state_ = -1;
     int last_mood_ = -1;
     int last_mouth_ = -1;
+    uint32_t lip_level_ = 0;
     int last_blink_ = -1;
     static void Tick(lv_timer_t* timer);
     void Render();

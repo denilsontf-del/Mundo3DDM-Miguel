@@ -9,7 +9,7 @@ Experimental ESP32-S3 N16R8 target. Based on existing Xiaozhi SPI LCD and simple
 - GPIO map in config.h is provisional. Avoid reserved flash/PSRAM, USB and strapping pins; BOOT uses the board's existing GPIO0 button if present. Verify supply, common ground, logic levels, pin availability and speaker wiring before connection.
 - Build setup: ESP-IDF per repository README. Run idf.py set-target esp32s3, then idf.py menuconfig; select Mundo3DDM Miguel (ESP32-S3) and Portuguese (Brazil), verify 16 MB flash, octal PSRAM and 16 MB partition table, then idf.py build. Initial board build validated in GitHub Actions run 2. This visual revision requires a fresh build.
 - Do not distribute stock OTA firmware to this custom board. Confirm backend and OTA compatibility before connecting a prototype.
-- Visual prototype: stable expression, 2–4 second blink intervals, mapped conversation emotions, listening/speaking indicators and approximate mouth animation based on conversation state. Future: validated personal portrait, clocks, gestures, local configuration, audio-driven lip sync, privacy controls and offline behavior.
+- Visual prototype: stable expression, 2–4 second blink intervals, mapped conversation emotions, listening/speaking indicators and approximate mouth animation based on PCM amplitude. Future: validated personal portrait, clocks, gestures, local configuration, hardware calibration of lip sync, privacy controls and offline behavior.
 
 ## Private portrait package
 
@@ -21,8 +21,10 @@ ignored by Git; do not force-add it or upload personalized binaries to public CI
 The optional renderer reconstructs the base plus expression, eyelid and mouth patches
 into one 115,200-byte RGB565 PSRAM buffer. It keeps the generic face if the pack is absent
 or allocation fails. The pack uses the previously approved simulator frames, not newly
-generated faces. Speech-state mouth animation is temporary; audio-synchronized lip
-movement is not yet implemented. Sleep and wink assets are reserved for later gestures.
+generated faces. Mouth poses now follow the decoded PCM amplitude via the board-local audio codec.
+This is approximate amplitude-driven lip motion, not phoneme or viseme recognition;
+DMA buffering and thresholds must be tuned on the physical device. Neutral and happy
+portraits have compatible mouth patches; other expressions remain static while speaking. Sleep and wink assets are reserved for later gestures.
 
 Local build (ESP-IDF as documented above):
 `python scripts/build.py mundo3ddm-miguel --name mundo3ddm-miguel --language pt-BR --wake-word disabled`

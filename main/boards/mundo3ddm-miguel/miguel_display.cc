@@ -1,5 +1,7 @@
 #include "miguel_display.h"
 #include "application.h"
+#include "miguel_audio.h"
+#include "miguel_lips.h"
 #include <esp_random.h>
 #include <cstring>
 
@@ -143,7 +145,14 @@ void MiguelDisplay::Render() {
         Show(face_, show);
         if (show) lv_obj_move_foreground(face_);
     }
-    if (!show) return;
+    if (!show) {
+        lip_level_ = 0;
+        return;
+    }
+    const uint32_t level = speak ? MiguelAudioCodec::PlaybackLevel() : 0;
+    // Silence and state transitions close the mouth, not a perpetual timer.
+    lip_level_ = level ? miguel_lips::Smooth(lip_level_, level) : 0;
+    const int pose = miguel_lips::Pose(lip_level_);
     const uint32_t now = lv_tick_get();
     if (!blinking_ && int32_t(now - next_blink_) >= 0) {
         blinking_ = true;
@@ -176,12 +185,8 @@ void MiguelDisplay::Render() {
             next_look_ = now + 15000;
         }
         if (looking_) expression = look_right_ ? 8 : 7;
-        // Temporary mouth animation based on speaking state, not audio amplitude.
-        int mouth_pose = -1;
-        if (speak && expression <= 1) {
-            constexpr int poses[] = {0, 1, 2, 1, 3, 0, 2, 4};
-            mouth_pose = poses[(now / 120) % 8];
-        }
+        // Existing mouth patches match the neutral and happy portraits only.
+        const int mouth_pose = speak && expression <= 1 ? pose : -1;
         portrait_.Render(expression, blinking_, mouth_pose);
         if (last_state_ != int(state)) {
             Show(voice_ring_, speak || listen);
@@ -205,8 +210,8 @@ void MiguelDisplay::Render() {
         last_blink_ = int(blinking_);
         last_mood_ = mood;
     }
-    // Speech-state animation only. PCM amplitude/lip sync is a later milestone.
-    const int mouth_height = speak ? (6 + int((now / 120) % 4) * 6) :
+    // Generic fallback uses the same PCM envelope.
+    const int mouth_height = speak && pose >= 0 ? 8 + pose * 5 :
         mood_ == Mood::Surprise ? 24 : mood_ == Mood::Happy ? 14 : 6;
     if (mouth_height != last_mouth_) {
         lv_obj_set_height(mouth_, mouth_height);

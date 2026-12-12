@@ -1,5 +1,5 @@
 #include "wifi_board.h"
-#include "codecs/no_audio_codec.h"
+#include "miguel_audio.h"
 #include "miguel_display.h"
 #include "application.h"
 #include "button.h"
@@ -96,7 +96,7 @@ public:
 
     AudioCodec* GetAudioCodec() override {
         // Candidate separate I2S RX/TX wiring; no full-duplex/AEC claim.
-        static NoAudioCodecSimplex codec(MIGUEL_MIC_RATE, MIGUEL_SPK_RATE,
+        static MiguelAudioCodec codec(MIGUEL_MIC_RATE, MIGUEL_SPK_RATE,
             MIGUEL_SPK_BCLK, MIGUEL_SPK_WS, MIGUEL_SPK_DOUT,
             MIGUEL_MIC_SCK, MIGUEL_MIC_WS, MIGUEL_MIC_DIN);
         return &codec;
