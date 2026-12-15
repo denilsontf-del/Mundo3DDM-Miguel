@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 class MiguelClockTest(unittest.TestCase):
-    def test_schedule_styles_and_night(self):
+    def test_schedule_and_night(self):
         compiler = shutil.which("g++")
         if not compiler:
             self.skipTest("requires g++")
@@ -18,8 +18,6 @@ int main() {
     assert(Night(21,21,6) && Night(0,21,6) && !Night(6,21,6));
     assert(Night(13,12,18) && !Night(18,12,18));
     assert(!Night(5,6,6));
-    assert(ValidStyle(9,Style::NeonBlue)==Style::NeonBlue);
-    assert(ValidStyle(3,Style::NeonBlue)==Style::BlackWhite);
     Schedule s;
     assert(!s.Update(0,true,true));
     assert(!s.Update(300000,true,true));

@@ -8,6 +8,8 @@
 #include <cstdio>
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
 #include "boards/mundo3ddm-miguel/miguel_speech_policy.h"
+#include "board.h"
+#include "audio_codec.h"
 #endif
 
 namespace {
@@ -509,112 +511,109 @@ SaveResult SaveSleep(const Values& submitted) {
     return StorageError(result);
 }
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
-// Construct one group per stack frame instead of one large initializer.
-[[gnu::noinline]] void InsertMiguelClockGroup(std::vector<Group>& groups) {
-    groups.insert(groups.begin() + 2, Group{.id = "miguel_clock",
-         .title = "Miguelito - relogio",
-         .help = "Modelos: 0 Classic Red, 1 Neon Blue, 2 Sport Red, 3 Black & White. O relogio nao aparece automaticamente durante o dia.",
-         .fields = {
-             {.id = "day", .type = FieldType::Integer, .label = "Modelo diurno (0-3)", .min = 0, .max = 3},
-             {.id = "night", .type = FieldType::Integer, .label = "Modelo noturno (0-3)", .min = 0, .max = 3},
-             {.id = "night_start", .type = FieldType::Integer, .label = "Inicio do modo noturno (hora)", .min = 0, .max = 23},
-             {.id = "night_end", .type = FieldType::Integer, .label = "Fim do modo noturno (hora)", .min = 0, .max = 23},
-             {.id = "color", .label = "Cor dos numeros", .help = "Hex RGB, ex. #FFFFFF. Vazio = cor original do modelo.", .max_length = 7, .clearable = true},
-         },
-         .load = [] {
-             Settings s("miguel_clock",false);
-             int color=s.GetInt("number_color",-1);
-             char hex[8]={};
-             if(color>=0 && color<=0xFFFFFF) std::snprintf(hex,sizeof(hex),"#%06X",static_cast<unsigned>(color));
-             return Values{{"day",s.GetInt("day",0)},{"night",s.GetInt("night",3)},
-                {"night_start",s.GetInt("night_start",21)},{"night_end",s.GetInt("night_end",6)},
-                {"color",std::string(hex)}};
-         },
-         .save = [](const Values& submitted) -> SaveResult {
-             Settings s("miguel_clock",false);
-             int start=s.GetInt("night_start",21),end=s.GetInt("night_end",6);
-             int color=s.GetInt("number_color",-1);
-             for(const auto& [key,value]:submitted) {
-                 if(key=="day" || key=="night" || key=="night_start" || key=="night_end") {
-                     auto n=std::get_if<int32_t>(&value);
-                     int max=(key=="day" || key=="night")?3:23;
-                     if(!n || *n<0 || *n>max) return {key,"Valor invalido.","invalid"};
-                     if(key=="night_start") start=*n;
-                     if(key=="night_end") end=*n;
-                 } else if(key=="color") {
-                     auto v=std::get_if<std::string>(&value);
-                     if(!v) return {"color","Cor invalida.","invalid"};
-                     color=-1;
-                     if(!v->empty()) {
-                         size_t pos=(*v)[0]=='#'?1:0;
-                         if(v->size()!=pos+6) return {"color","Use seis digitos hexadecimais.","invalid"};
-                         color=0;
-                         for(;pos<v->size();++pos) {
-                             char c=(*v)[pos];
-                             int d=c>='0'&&c<='9'?c-'0':c>='A'&&c<='F'?c-'A'+10:c>='a'&&c<='f'?c-'a'+10:-1;
-                             if(d<0) return {"color","Cor hexadecimal invalida.","invalid"};
-                             color=color*16+d;
-                         }
-                     }
-                 }
-             }
-             if(start==end) return {"night_end","Inicio e fim devem ser diferentes.","invalid"};
-             nvs_handle_t nvs;
-             auto err=nvs_open("miguel_clock",NVS_READWRITE,&nvs);
-             if(err!=ESP_OK) return StorageError(err);
-             for(const auto& [key,value]:submitted) {
-                 if(err!=ESP_OK) break;
-                 if(key=="color") err=nvs_set_i32(nvs,"number_color",color);
-                 else if(key=="day" || key=="night" || key=="night_start" || key=="night_end")
-                     err=nvs_set_i32(nvs,key.c_str(),std::get<int32_t>(value));
-             }
-             if(err==ESP_OK) err=nvs_commit(nvs);
-             nvs_close(nvs);
-             return StorageError(err);
-         }});
+[[gnu::noinline]] Group MiguelIdentityGroup() {
+    return Group{.id = "miguel_identity", .title = "Identificacao",
+        .fields = {
+            {.id = "name", .label = "Nome do avatar", .required = true, .max_length = 32},
+            {.id = "activated", .widget = Widget::Copy, .label = "Data de ativacao"},
+        },
+        .load = [] {
+            Settings s("miguel_user", false);
+            return Values{{"name", s.GetString("name", "Miguelito")},
+                          {"activated", s.GetString("activated", "Aguardando primeira ativacao")}};
+        },
+        .save = [](const Values& values) -> SaveResult {
+            if (auto it = values.find("name"); it != values.end()) {
+                auto name = std::get_if<std::string>(&it->second);
+                if (!name || name->empty() || name->size() > 32 ||
+                    name->find_first_not_of(" \t\r\n") == std::string::npos ||
+                    name->find_first_of("\r\n") != std::string::npos)
+                    return {"name", "Informe um nome valido.", "invalid"};
+                nvs_handle_t nvs;
+                auto err = nvs_open("miguel_user", NVS_READWRITE, &nvs);
+                if (err != ESP_OK) return StorageError(err);
+                err = nvs_set_str(nvs, "name", name->c_str());
+                if (err == ESP_OK) err = nvs_commit(nvs);
+                nvs_close(nvs);
+                return StorageError(err);
+            }
+            return {};
+        }};
 }
-
-[[gnu::noinline]] void InsertMiguelSpeechGroup(std::vector<Group>& groups) {
-    groups.insert(groups.begin() + 3, Group{.id = "miguel_speech",
-         .title = "Miguelito - voz e aniversario",
-         .help = "Saudacao apenas no primeiro chamado de cada periodo. Aniversario automatico uma vez por dia. Dia e mes zero desativam a data.",
-         .fields = {
-             {.id = "greeting", .type = FieldType::Boolean, .label = "Saudar no primeiro chamado"},
-             {.id = "birthday", .type = FieldType::Boolean, .label = "Parabens automaticos"},
-             {.id = "birth_day", .type = FieldType::Integer, .label = "Dia do aniversario", .min = 0, .max = 31},
-             {.id = "birth_month", .type = FieldType::Integer, .label = "Mes do aniversario", .min = 0, .max = 12},
-         },
-         .load = [] {
-             Settings s("miguel_clock",false);
-             return Values{{"greeting",s.GetBool("greeting",true)},{"birthday",s.GetBool("birthday",true)},
-                {"birth_day",s.GetInt("birth_day",0)},{"birth_month",s.GetInt("birth_month",0)}};
-         },
-         .save = [](const Values& submitted) -> SaveResult {
-             Settings s("miguel_clock",false);
-             int day=s.GetInt("birth_day",0),month=s.GetInt("birth_month",0);
-             if(auto it=submitted.find("birth_day");it!=submitted.end()) {
-                 auto v=std::get_if<int32_t>(&it->second); if(!v) return {"birth_day","Dia invalido.","invalid"}; day=*v;
-             }
-             if(auto it=submitted.find("birth_month");it!=submitted.end()) {
-                 auto v=std::get_if<int32_t>(&it->second); if(!v) return {"birth_month","Mes invalido.","invalid"}; month=*v;
-             }
-             if(!miguel_speech::ValidBirthday(month,day)) return {"birth_day","Informe dia e mes validos, ou ambos zero.","invalid"};
-             nvs_handle_t nvs;
-             auto err=nvs_open("miguel_clock",NVS_READWRITE,&nvs);
-             if(err!=ESP_OK) return StorageError(err);
-             for(const auto& [key,value]:submitted) {
-                 if(err!=ESP_OK) break;
-                 if(key=="greeting" || key=="birthday") {
-                     auto b=std::get_if<bool>(&value);
-                     err=b?nvs_set_u8(nvs,key.c_str(),*b):ESP_ERR_INVALID_ARG;
-                 } else if(key=="birth_day" || key=="birth_month") {
-                     err=nvs_set_i32(nvs,key.c_str(),key=="birth_day"?day:month);
-                 }
-             }
-             if(err==ESP_OK) err=nvs_commit(nvs);
-             nvs_close(nvs);
-             return StorageError(err);
-         }});
+[[gnu::noinline]] Group MiguelVolumeGroup() {
+    return Group{.id = "miguel_volume", .title = "Volume",
+        .fields = {{.id = "volume", .type = FieldType::Integer, .label = "Volume", .unit = "%", .min = 0, .max = 100}},
+        .load = [] { return Values{{"volume", Board::GetInstance().GetAudioCodec()->output_volume()}}; },
+        .save = [](const Values& values) -> SaveResult {
+            if (auto it = values.find("volume"); it != values.end()) {
+                auto v = std::get_if<int32_t>(&it->second);
+                if (!v || *v < 0 || *v > 100) return {"volume", "Volume invalido.", "invalid"};
+                Board::GetInstance().GetAudioCodec()->SetOutputVolume(*v);
+            }
+            return {};
+        }};
+}
+[[gnu::noinline]] Group MiguelNightGroup() {
+    return Group{.id = "miguel_clock", .title = "Modo noturno",
+        .fields = {
+            {.id = "night_on", .type = FieldType::Boolean, .label = "Ativar modo noturno"},
+            {.id = "night_start", .type = FieldType::Integer, .label = "Dormir (hora)", .min = 0, .max = 23, .enabled_by = "night_on"},
+            {.id = "night_end", .type = FieldType::Integer, .label = "Acordar (hora)", .min = 0, .max = 23, .enabled_by = "night_on"},
+        },
+        .load = [] {
+            Settings s("miguel_clock", false);
+            return Values{{"night_on", s.GetBool("night_on", true)}, {"night_start", s.GetInt("night_start",22)}, {"night_end",s.GetInt("night_end",6)}};
+        },
+        .save = [](const Values& values) -> SaveResult {
+            Settings s("miguel_clock", false);
+            int start=s.GetInt("night_start",22), end=s.GetInt("night_end",6);
+            bool enabled=s.GetBool("night_on",true);
+            for (const auto& [key,value]:values) {
+                if(key=="night_on") { auto v=std::get_if<bool>(&value); if(!v) return {key,"Valor invalido.","invalid"}; enabled=*v; }
+                else if(key=="night_start" || key=="night_end") {
+                    auto v=std::get_if<int32_t>(&value);
+                    if(!v || *v<0 || *v>23) return {key,"Hora invalida.","invalid"};
+                    if(key=="night_start") start=*v; else end=*v;
+                }
+            }
+            if(enabled && start==end) return {"night_end","Escolha horarios diferentes.","invalid"};
+            nvs_handle_t nvs;
+            auto err=nvs_open("miguel_clock",NVS_READWRITE,&nvs);
+            if(err!=ESP_OK) return StorageError(err);
+            err=nvs_set_u8(nvs,"night_on",enabled);
+            if(err==ESP_OK) err=nvs_set_i32(nvs,"night_start",start);
+            if(err==ESP_OK) err=nvs_set_i32(nvs,"night_end",end);
+            if(err==ESP_OK) err=nvs_commit(nvs);
+            nvs_close(nvs);
+            return StorageError(err);
+        }};
+}
+[[gnu::noinline]] Group MiguelBirthdayGroup() {
+    return Group{.id = "miguel_speech", .title = "Aniversario do proprietario",
+        .help = "Dia e mes zero desativam a data. A mensagem e automatica.",
+        .fields = {
+            {.id = "birth_day", .type = FieldType::Integer, .label = "Dia", .min = 0, .max = 31},
+            {.id = "birth_month", .type = FieldType::Integer, .label = "Mes", .min = 0, .max = 12},
+        },
+        .load = [] {
+            Settings s("miguel_clock",false);
+            return Values{{"birth_day",s.GetInt("birth_day",0)},{"birth_month",s.GetInt("birth_month",0)}};
+        },
+        .save = [](const Values& values) -> SaveResult {
+            Settings s("miguel_clock",false);
+            int day=s.GetInt("birth_day",0),month=s.GetInt("birth_month",0);
+            if(auto it=values.find("birth_day");it!=values.end()) { auto v=std::get_if<int32_t>(&it->second); if(!v) return {"birth_day","Dia invalido.","invalid"}; day=*v; }
+            if(auto it=values.find("birth_month");it!=values.end()) { auto v=std::get_if<int32_t>(&it->second); if(!v) return {"birth_month","Mes invalido.","invalid"}; month=*v; }
+            if(!miguel_speech::ValidBirthday(month,day)) return {"birth_day","Informe dia e mes validos, ou ambos zero.","invalid"};
+            nvs_handle_t nvs;
+            auto err=nvs_open("miguel_clock",NVS_READWRITE,&nvs);
+            if(err!=ESP_OK) return StorageError(err);
+            err=nvs_set_i32(nvs,"birth_day",day);
+            if(err==ESP_OK) err=nvs_set_i32(nvs,"birth_month",month);
+            if(err==ESP_OK) err=nvs_commit(nvs);
+            nvs_close(nvs);
+            return StorageError(err);
+        }};
 }
 #endif
 
@@ -622,6 +621,15 @@ SaveResult SaveSleep(const Values& submitted) {
 
 std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
     using namespace wifi_config;
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+    std::vector<Group> groups;
+    groups.reserve(4);
+    groups.push_back(MiguelIdentityGroup());
+    groups.push_back(MiguelVolumeGroup());
+    groups.push_back(MiguelNightGroup());
+    groups.push_back(MiguelBirthdayGroup());
+    return groups;
+#else
     std::vector<Group> groups{
         {.id = "ota",
          .title = "OTA",
@@ -680,9 +688,6 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
              },
          .save = SaveFirecrawlKey},
     };
-#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
-    InsertMiguelClockGroup(groups);
-    InsertMiguelSpeechGroup(groups);
-#endif
     return groups;
+#endif
 }

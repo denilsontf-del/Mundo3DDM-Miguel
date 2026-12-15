@@ -5,6 +5,7 @@
 #include "application.h"
 #include "mcp_server.h"
 #include "config.h"
+#include "settings.h"
 
 #include <driver/i2c_master.h>
 #include <driver/spi_common.h>
@@ -80,6 +81,12 @@ private:
 
     void InitializeClockTools() {
         auto& server = McpServer::GetInstance();
+        server.AddTool("self.miguel.identity.get_name",
+            "Read the user-configured avatar name for introductions. The wake phrase remains Oi, Miguelito; the name is not a wake model.",
+            PropertyList(), [](const PropertyList&) -> ToolResult {
+                Settings user("miguel_user", false);
+                return ReturnValue(user.GetString("name", "Miguelito"));
+            });
         server.AddTool("self.miguel.greeting.reply",
             "When the user greets you (bom dia, boa tarde, boa noite), use this tool and speak the returned greeting in Brazilian Portuguese according to the actual local time, even if the user's greeting differs. Do not show the clock. If the time is not synchronized, use a neutral greeting.",
             PropertyList(), [](const PropertyList&) -> ToolResult {

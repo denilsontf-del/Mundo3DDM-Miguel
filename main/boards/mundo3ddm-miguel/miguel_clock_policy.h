@@ -1,10 +1,6 @@
 #pragma once
 #include <cstdint>
 namespace miguel_clock {
-enum class Style : int { ClassicRed, NeonBlue, SportRed, BlackWhite };
-inline Style ValidStyle(int value, Style fallback) {
-    return value >= 0 && value <= 3 ? static_cast<Style>(value) : fallback;
-}
 inline bool Night(int hour, int start, int end) {
     if (hour < 0 || hour > 23 || start < 0 || start > 23 || end < 0 || end > 23 || start == end) return false;
     return start < end ? hour >= start && hour < end : hour >= start || hour < end;

@@ -25,6 +25,8 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <ctime>
+#include <cstdio>
 
 #define TAG "Application"
 
@@ -391,6 +393,21 @@ void Application::HandleActivationDoneEvent() {
     SetDeviceState(kDeviceStateIdle);
 
     has_server_time_ = ota_->HasServerTime();
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+    // Record only after successful activation with trusted server time.
+    if (has_server_time_ && last_error_message_.empty()) {
+        Settings user("miguel_user", true);
+        if (user.GetString("activated").empty()) {
+            const std::time_t epoch = std::time(nullptr);
+            std::tm local{};
+            if (localtime_r(&epoch, &local) && local.tm_year >= 125) {
+                char date[16];
+                if (std::strftime(date, sizeof(date), "%d/%m/%Y", &local))
+                    user.SetString("activated", date);
+            }
+        }
+    }
+#endif
 
     // Protocol start may have already raised MAIN_EVENT_ERROR. Do not replace
     // that alert with the "ready" UI/sound — the main loop can process both
