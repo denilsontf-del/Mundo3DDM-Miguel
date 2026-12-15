@@ -49,8 +49,67 @@ jobs:
           test -s build/merged-binary.bin
           grep -q '^CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL=y$' sdkconfig
           grep -q '^CONFIG_IDF_TARGET="esp32s3"$' sdkconfig
-          grep -q '^CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y$' sdkconfig
-          grep -q '^CONFIG_SPIRAM_MODE_OCT=y$' sdkconfig
+          grep -q '^CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+          grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
+      - name: Upload experimental firmware (not hardware validated)
+        uses: actions/upload-artifact@v7
+        with:
+          name: miguel-n4r2-experimental-${{ github.sha }}
+          path: |
+            build/merged-binary.bin
+            sdkconfig
+          if-no-files-found: error
+          retention-days: 7
+ sdkconfig
+          grep -q '^CONFIG_SPIRAM=y
+          grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
+      - name: Upload experimental firmware (not hardware validated)
+        uses: actions/upload-artifact@v7
+        with:
+          name: miguel-experimental-${{ github.sha }}
+          path: |
+            build/merged-binary.bin
+            sdkconfig
+          if-no-files-found: error
+          retention-days: 7
+ sdkconfig
+          grep -q '^CONFIG_SPIRAM_MODE_QUAD=y
+          grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
+      - name: Upload experimental firmware (not hardware validated)
+        uses: actions/upload-artifact@v7
+        with:
+          name: miguel-experimental-${{ github.sha }}
+          path: |
+            build/merged-binary.bin
+            sdkconfig
+          if-no-files-found: error
+          retention-days: 7
+ sdkconfig
+          grep -q '^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/v2/4m.csv"
+          grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
+      - name: Upload experimental firmware (not hardware validated)
+        uses: actions/upload-artifact@v7
+        with:
+          name: miguel-experimental-${{ github.sha }}
+          path: |
+            build/merged-binary.bin
+            sdkconfig
+          if-no-files-found: error
+          retention-days: 7
+ sdkconfig
+          grep -q '^CONFIG_WAKE_WORD_DISABLED=y
+          grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
+      - name: Upload experimental firmware (not hardware validated)
+        uses: actions/upload-artifact@v7
+        with:
+          name: miguel-experimental-${{ github.sha }}
+          path: |
+            build/merged-binary.bin
+            sdkconfig
+          if-no-files-found: error
+          retention-days: 7
+ sdkconfig
+          test "$(stat -c%s build/merged-binary.bin)" -le 4194304
           grep -q '^CONFIG_LANGUAGE_PT_BR=y$' sdkconfig
       - name: Upload experimental firmware (not hardware validated)
         uses: actions/upload-artifact@v7

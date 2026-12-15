@@ -508,41 +508,10 @@ SaveResult SaveSleep(const Values& submitted) {
     }
     return StorageError(result);
 }
-}  // namespace
-
-std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
-    using namespace wifi_config;
-    return {
-        {.id = "ota",
-         .title = "OTA",
-         .fields = {{.id = "ota_url", .label = "Custom OTA URL",
-                     .help = "Leave blank to use the default OTA server.",
-                     .max_length = Ota::kMaxUrlLength}},
-         .translations = kOtaTranslations,
-         .load = [] {
-             Settings settings("wifi", false);
-             auto url = settings.GetString("ota_url");
-             if (!Ota::IsValidUrl(url)) {
-                 url.clear();
-             }
-             return Values{{"ota_url", std::move(url)}};
-         },
-         .save = SaveOta},
-        {.id = "sleep",
-         .title = "Sleep mode",
-         .help = "Leave a timer blank to use the board default. Enter 0 to disable that timer.",
-         .fields = {
-             {.id = "enabled", .type = FieldType::Boolean, .label = "Sleep mode"},
-             {.id = "dim", .type = FieldType::Integer, .label = "Screen dim after", .unit = "min",
-              .min = 0, .max = 1440, .enabled_by = "enabled"},
-             {.id = "off", .type = FieldType::Integer, .label = "Power off after", .unit = "min",
-              .min = 0, .max = 1440, .enabled_by = "enabled"},
-         },
-         .translations = kSleepTranslations,
-         .load = LoadSleep,
-         .save = SaveSleep},
 #if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
-        {.id = "miguel_clock",
+// Construct one group per stack frame instead of one large initializer.
+[[gnu::noinline]] void InsertMiguelClockGroup(std::vector<Group>& groups) {
+    groups.insert(groups.begin() + 2, Group{.id = "miguel_clock",
          .title = "Miguelito - relogio",
          .help = "Modelos: 0 Classic Red, 1 Neon Blue, 2 Sport Red, 3 Black & White. O relogio nao aparece automaticamente durante o dia.",
          .fields = {
@@ -602,8 +571,11 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
              if(err==ESP_OK) err=nvs_commit(nvs);
              nvs_close(nvs);
              return StorageError(err);
-         }},
-        {.id = "miguel_speech",
+         }});
+}
+
+[[gnu::noinline]] void InsertMiguelSpeechGroup(std::vector<Group>& groups) {
+    groups.insert(groups.begin() + 3, Group{.id = "miguel_speech",
          .title = "Miguelito - voz e aniversario",
          .help = "Saudacao apenas no primeiro chamado de cada periodo. Aniversario automatico uma vez por dia. Dia e mes zero desativam a data.",
          .fields = {
@@ -642,8 +614,43 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
              if(err==ESP_OK) err=nvs_commit(nvs);
              nvs_close(nvs);
              return StorageError(err);
-         }},
+         }});
+}
 #endif
+
+}  // namespace
+
+std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
+    using namespace wifi_config;
+    std::vector<Group> groups{
+        {.id = "ota",
+         .title = "OTA",
+         .fields = {{.id = "ota_url", .label = "Custom OTA URL",
+                     .help = "Leave blank to use the default OTA server.",
+                     .max_length = Ota::kMaxUrlLength}},
+         .translations = kOtaTranslations,
+         .load = [] {
+             Settings settings("wifi", false);
+             auto url = settings.GetString("ota_url");
+             if (!Ota::IsValidUrl(url)) {
+                 url.clear();
+             }
+             return Values{{"ota_url", std::move(url)}};
+         },
+         .save = SaveOta},
+        {.id = "sleep",
+         .title = "Sleep mode",
+         .help = "Leave a timer blank to use the board default. Enter 0 to disable that timer.",
+         .fields = {
+             {.id = "enabled", .type = FieldType::Boolean, .label = "Sleep mode"},
+             {.id = "dim", .type = FieldType::Integer, .label = "Screen dim after", .unit = "min",
+              .min = 0, .max = 1440, .enabled_by = "enabled"},
+             {.id = "off", .type = FieldType::Integer, .label = "Power off after", .unit = "min",
+              .min = 0, .max = 1440, .enabled_by = "enabled"},
+         },
+         .translations = kSleepTranslations,
+         .load = LoadSleep,
+         .save = SaveSleep},
         {.id = "tavily",
          .title = "Tavily",
          .fields = {{.id = "api_key",
@@ -673,4 +680,9 @@ std::vector<wifi_config::Group> MakeXiaozhiPortalSettings() {
              },
          .save = SaveFirecrawlKey},
     };
+#if CONFIG_BOARD_TYPE_MUNDO3DDM_MIGUEL
+    InsertMiguelClockGroup(groups);
+    InsertMiguelSpeechGroup(groups);
+#endif
+    return groups;
 }

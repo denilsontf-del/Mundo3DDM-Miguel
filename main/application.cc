@@ -1,3 +1,4 @@
+#include <esp_ota_ops.h>
 #include "application.h"
 #include "assets.h"
 #include "assets/lang_config.h"
@@ -1383,6 +1384,11 @@ void Application::Reboot() {
 }
 
 bool Application::UpgradeFirmware(const std::string& url, const std::string& version) {
+    // A factory-only partition table has no firmware OTA destination.
+    if (esp_ota_get_next_update_partition(nullptr) == nullptr) {
+        ESP_LOGW(TAG, "Firmware OTA unavailable with this partition table; update via USB");
+        return false;
+    }
     auto& board = Board::GetInstance();
     auto display = board.GetDisplay();
 

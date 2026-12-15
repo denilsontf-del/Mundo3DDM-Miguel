@@ -1,7 +1,7 @@
 #pragma once
 #include <driver/gpio.h>
 
-// Candidate GPIO map for an ESP32-S3 N16R8 dev board.
+// Provisional GPIO map for the ESP32-S3 Super Mini N4R2 (4 MB flash / 2 MB quad PSRAM).
 // Confirm actual board pinout and module voltage before wiring.
 #define MIGUEL_LCD_WIDTH 240
 #define MIGUEL_LCD_HEIGHT 240

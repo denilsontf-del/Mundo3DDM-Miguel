@@ -3,12 +3,12 @@
 ## Decisão de arquitetura (2026-12-12)
 
 - Alvo oficial: ESP32-S3 (`esp32s3`), substituindo o ESP32-C3.
-- Memória confirmada pelo responsável pelo projeto: N16R8, 16 MB de flash e 8 MB de PSRAM. Revisão e pinout da placa de desenvolvimento ainda precisam ser conferidos.
+- Alvo atualizado em 2026-12-15: ESP32-S3 Super Mini N4R2, 4 MB de flash e 2 MB de PSRAM quad/QSPI, conforme testes de bancada informados. Confirmar capacidade e pinout no dispositivo antes da gravação.
 - Display: GC9A01 circular, 1,28 polegada, 240 × 240, SPI.
 - Sensor de movimento: MPU6050, I²C.
 - Alimentação inicial: USB, sem bateria.
 - Áudio: incluir microfone e saída de som para interação por voz. Modelos e pinagem a confirmar. Proposta inicial, ainda não aprovada: microfone digital I²S INMP441, amplificador I²S MAX98357A e alto-falante compatível com o amplificador.
-- Usar os defaults existentes do alvo ESP32-S3 (flash de 16 MB e PSRAM octal), a validar na compilação e no dispositivo.
+- Sobrescrever os defaults apenas no perfil Miguelito: flash de 4 MB, PSRAM quad e tabela partitions/v2/4m.csv (aplicação factory 0x2F0000 e assets 0x100000). Sem OTA convencional de aplicativo; atualizar via USB. Validar tamanho e heap em compilação e bancada.
 
 ## Implementação
 
